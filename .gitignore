@@ -41,3 +41,11 @@ AGENTS.md
 CLAUDE.md
 
 __pycache__/
+
+# NAMD large simulation binaries (kept locally, not pushed to GitHub)
+*.dcd
+*.coor
+*.vel
+*.old
+*.BAK
+*.bak

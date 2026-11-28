@@ -7,11 +7,15 @@ For each run in RUNS (or given with --run) it writes into Plots/<Section>/:
     Energy.dat                    TS  TOTAL                (from output.log)
     Temperature.dat               TS  TEMP                 (from output.log)
     PresVSPressAvg.dat            TS  PRESSURE  PRESSAVG   (from output.log)
-    Area_per_lipid.dat            TS  XY box area / lipids per leaflet (Å²)
+    Area_per_lipid.dat            TS  XY box area / molecules per leaflet (Å²)
                                   (box of every DCD frame = every 2500 steps, fallback
                                   step7_production.xst; leaflets from step5_input.pdb)
     G(r)/<pair>.dat, N(r)/<pair>.dat                       (VMD, measure gofr)
-    Hydrogen_bonds.dat, Hydrogen_bonds_per_water.dat       (VMD, hbonds plugin)
+    Hydrogen_bonds.dat, Hydrogen_bonds_per_water.dat       (VMD, hbonds plugin; TS axis)
+
+The production is step7_production (output.log) followed by every finished extension
+part step7.<k>_production.{dcd,log} made by extend_production.sh; all of them are
+joined into one time series / one trajectory (--base-only uses only the first one).
 
 then runs make_plots.py, which makes Plots/_output/Plots_report.pdf.
 The VMD part is in vmd_analysis.tcl (selections, pairs and cutoffs are there).
@@ -30,6 +34,7 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -56,9 +61,13 @@ PSF_NAME = "step5_input.psf"
 PDB_NAME = "step5_input.pdb"
 DCD_NAME = "step7_production.dcd"
 XST_NAME = "step7_production.xst"
-LIPID_RESNAME = "DMPC"
-LIPID_HEAD_ATOM = "P"      # its z sign tells the leaflet (CHARMM-GUI centres the bilayer at z = 0)
+# Membrane molecules and the head atom whose z sign tells the leaflet (CHARMM-GUI
+# centres the bilayer at z = 0). With cholesterol (Question 3) the area is per molecule,
+# the usual definition for mixed bilayers; DMPC-only systems are unaffected.
+LIPID_HEADS = {"DMPC": "P", "CHL1": "O3"}
 LOG_NAMES = ("output.log", "step7_production.out")
+# Extension parts written by extend_production.sh: step7.<k>_production.{dcd,log}
+PART_RE = re.compile(r"^step7\.(\d+)_production\.dcd$")
 
 # file name -> columns of the NAMD ENERGY table (x is always TS)
 LOG_OUTPUTS = {
@@ -83,6 +92,16 @@ def find_log(run: Path) -> Path | None:
     return None
 
 
+def log_problem(log: Path) -> str:
+    """'' if the NAMD log ended normally, else a short reason."""
+    text = log.read_text(errors="replace")
+    if "FATAL ERROR" in text:
+        return f"{log.name} contains FATAL ERROR"
+    if "WallClock:" not in text:
+        return f"still running or interrupted ({log.name} has no WallClock line)"
+    return ""
+
+
 def check_run(run: Path | None) -> tuple[bool, str]:
     if run is None or not run.is_dir():
         return False, "folder not found"
@@ -92,12 +111,29 @@ def check_run(run: Path | None) -> tuple[bool, str]:
         missing.append(" or ".join(LOG_NAMES))
     if missing:
         return False, "not simulated yet (missing " + ", ".join(missing) + ")"
-    text = log.read_text(errors="replace")
-    if "FATAL ERROR" in text:
-        return False, f"{log.name} contains FATAL ERROR"
-    if "WallClock:" not in text:
-        return False, f"production still running or interrupted ({log.name} has no WallClock line)"
-    return True, ""
+    why = log_problem(log)
+    return (False, "production " + why) if why else (True, "")
+
+
+def production_parts(run: Path, base_only: bool = False) -> list[tuple[Path, Path]]:
+    """(dcd, log) of the first production and of every finished extension part, in order.
+
+    Parts come from extend_production.sh (step7.1_production, step7.2_..., each continuing
+    the previous one). An unfinished part, and everything after it, is left out."""
+    parts = [(run / DCD_NAME, find_log(run))]
+    if base_only:
+        return parts
+    found = sorted((int(m.group(1)), p) for p in run.glob("step7.*_production.dcd")
+                   if (m := PART_RE.match(p.name)))
+    for expected, (k, dcd) in enumerate(found, start=1):
+        log = run / f"step7.{k}_production.log"
+        why = "missing part before it" if k != expected else \
+              (f"{log.name} missing" if not log.is_file() else log_problem(log))
+        if why:
+            print(f"    parts: stopping before step7.{k}_production ({why})")
+            break
+        parts.append((dcd, log))
+    return parts
 
 
 # --------------------------------------------------------------------------
@@ -116,14 +152,27 @@ def parse_namd_log(log: Path) -> tuple[list[str], list[list[str]]]:
     return titles, rows
 
 
-def write_log_data(log: Path, out: Path) -> None:
-    titles, rows = parse_namd_log(log)
-    for fname, cols in LOG_OUTPUTS.items():
-        idx = [titles.index("TS")] + [titles.index(c) for c in cols]
-        with open(out / fname, "w") as fh:
-            for r in rows:
-                fh.write(" ".join(r[i] for i in idx) + "\n")
-    print(f"    log: {len(rows)} energy rows from {log.name} -> "
+def write_log_data(logs: list[Path], out: Path) -> None:
+    """Energy / temperature / pressure from one or more consecutive NAMD logs.
+
+    Each extension part prints its first step again (it equals the last step of the
+    previous part), so rows are kept once per TS."""
+    picked: dict[str, list[list[str]]] = {f: [] for f in LOG_OUTPUTS}
+    seen: set[int] = set()
+    for log in logs:
+        titles, rows = parse_namd_log(log)
+        ts_i = titles.index("TS")
+        idx = {f: [ts_i] + [titles.index(c) for c in cols] for f, cols in LOG_OUTPUTS.items()}
+        for r in rows:
+            ts = int(float(r[ts_i]))
+            if ts in seen:
+                continue
+            seen.add(ts)
+            for f in LOG_OUTPUTS:
+                picked[f].append([r[i] for i in idx[f]])
+    for f, rows in picked.items():
+        (out / f).write_text("".join(" ".join(r) + "\n" for r in rows))
+    print(f"    log: {len(seen)} energy rows from {', '.join(l.name for l in logs)} -> "
           + ", ".join(LOG_OUTPUTS))
 
 
@@ -135,7 +184,7 @@ def lipids_per_leaflet(pdb: Path) -> tuple[int, int]:
     for line in pdb.read_text(errors="replace").splitlines():
         if not line.startswith(("ATOM", "HETATM")):
             continue
-        if line[17:21].strip() != LIPID_RESNAME or line[12:16].strip() != LIPID_HEAD_ATOM:
+        if LIPID_HEADS.get(line[17:21].strip()) != line[12:16].strip():
             continue
         if float(line[46:54]) > 0:
             upper += 1
@@ -200,7 +249,7 @@ def xy_area_from_dcd(dcd: Path) -> list[tuple[int, float]]:
     return rows
 
 
-def write_area_per_lipid(run: Path, out: Path) -> None:
+def write_area_per_lipid(run: Path, out: Path, dcds: list[Path]) -> None:
     target = out / "Area_per_lipid.dat"
     target.unlink(missing_ok=True)
     pdb = run / PDB_NAME
@@ -209,17 +258,22 @@ def write_area_per_lipid(run: Path, out: Path) -> None:
         return
     upper, lower = lipids_per_leaflet(pdb)
     if upper == 0 or lower == 0:
-        print(f"    area: skipped (found {upper} upper / {lower} lower {LIPID_RESNAME})")
+        print(f"    area: skipped (found {upper} upper / {lower} lower {'/'.join(LIPID_HEADS)})")
         return
     n_leaflet = (upper + lower) / 2   # equal leaflets in CHARMM-GUI builds
 
     # The DCD has a box for every saved frame (dcdfreq = every 2500 steps), the
     # same frames as g(r) and H-bonds; the .xst (every 5000 steps) is the fallback.
-    rows, source = [], DCD_NAME
-    try:
-        rows = xy_area_from_dcd(run / DCD_NAME)
-    except (OSError, ValueError, struct.error) as exc:
-        print(f"    area: could not read the box from {DCD_NAME} ({str(exc)[:100]})")
+    rows, source, seen = [], ", ".join(d.name for d in dcds), set()
+    for dcd in dcds:
+        try:
+            for s, a in xy_area_from_dcd(dcd):
+                if s not in seen:
+                    seen.add(s)
+                    rows.append((s, a))
+        except (OSError, ValueError, struct.error) as exc:
+            print(f"    area: could not read the box from {dcd.name} ({str(exc)[:100]})")
+            break                     # later parts would leave a gap; stop here
     if not rows and (run / XST_NAME).is_file():
         rows, bad = xy_area_from_xst(run / XST_NAME)
         source = XST_NAME
@@ -242,28 +296,52 @@ def tcl_path(p: Path) -> str:
     return "{" + p.as_posix() + "}"
 
 
-def dcd_frame_counts(dcd: Path) -> tuple[int, int, int]:
-    """(frames in header, valid frames, last valid step) of a DCD."""
+def dcd_valid_steps(dcd: Path) -> tuple[int, list[int]]:
+    """(frames in the header, MD step of every valid frame) of a DCD."""
     with open(dcd, "rb") as fh:
         fh.read(4)
         head = fh.read(84)
     nset = struct.unpack("<i", head[4:8])[0]
-    valid = xy_area_from_dcd(dcd)
-    return nset, len(valid), (valid[-1][0] if valid else -1)
+    return nset, [s for s, _ in xy_area_from_dcd(dcd)]
 
 
-def run_vmd(vmd: str, run: Path, out: Path, step: int, last: int = -1) -> bool:
+def relabel_hbonds(out: Path, frame_ts: list[int]) -> None:
+    """Replace the VMD frame index in the H-bond files by the MD timestep.
+
+    VMD numbers the loaded frames 0, 1, 2, ... across all DCD files; frame_ts holds
+    the step of each loaded frame in the same order, so the H-bond plots share the
+    TS axis of Energy and Area_per_lipid."""
+    for name in ("Hydrogen_bonds.dat", "Hydrogen_bonds_per_water.dat"):
+        path = out / name
+        if not path.is_file():
+            continue
+        rows = [ln.split() for ln in path.read_text().splitlines() if len(ln.split()) >= 2]
+        frames = [int(float(r[0])) for r in rows]
+        if not frames:
+            continue
+        # the hbonds plugin counts from 0; accept 1-based output too
+        off = 1 if min(frames) == 1 and max(frames) == len(frame_ts) else 0
+        if max(frames) - off >= len(frame_ts) or len(frames) != len(frame_ts):
+            print(f"    hbonds: WARNING {name} has {len(frames)} frames, expected "
+                  f"{len(frame_ts)}; left with frame numbers")
+            continue
+        path.write_text("".join(f"{frame_ts[f - off]} {r[1]}\n" for f, r in zip(frames, rows)))
+
+
+def run_vmd(vmd: str, run: Path, out: Path, step: int,
+            dcds: list[tuple[Path, int]], frame_ts: list[int]) -> bool:
+    """dcds: (file, last valid frame or -1) in order; frame_ts: step of each loaded frame."""
     # Remove old structure files so a skipped pair cannot leave stale data behind.
     for sub in ("G(r)", "N(r)"):
         for f in (out / sub).glob("*.dat"):
             f.unlink()
 
+    dcd_list = " ".join(f"{tcl_path(d)} {last}" for d, last in dcds)
     header = (
         f"set PSF {tcl_path(run / PSF_NAME)}\n"
-        f"set DCD {tcl_path(run / DCD_NAME)}\n"
+        f"set DCDS [list {dcd_list}]\n"
         f"set OUT {tcl_path(out)}\n"
         f"set STEP {step}\n"
-        f"set LAST {last}\n"
         f"if {{[catch {{source {tcl_path(VMD_SCRIPT)}}} err]}} {{\n"
         f"    puts \"ANALYSIS) ERROR $err\"\n"
         f"}}\n"
@@ -297,6 +375,8 @@ def run_vmd(vmd: str, run: Path, out: Path, step: int, last: int = -1) -> bool:
     if not (out / "Hydrogen_bonds.dat").is_file():
         print("    vmd: ERROR no Hydrogen_bonds.dat written")
         ok = False
+    else:
+        relabel_hbonds(out, frame_ts)
     print(f"    vmd: finished in {time.time() - t0:.0f} s")
     return ok
 
@@ -316,6 +396,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="do not run make_plots.py at the end")
     ap.add_argument("--step", type=int, default=1,
                     help="use every N-th trajectory frame (default 1 = all)")
+    ap.add_argument("--base-only", action="store_true",
+                    help="only the first production (step7_production), ignore the "
+                         "extension parts from extend_production.sh")
     ap.add_argument("--vmd", default=os.environ.get("VMD", DEFAULT_VMD),
                     help="path to vmd.exe (default: $VMD or the VMD2 install)")
     args = ap.parse_args(argv)
@@ -348,31 +431,40 @@ def main(argv: list[str] | None = None) -> int:
             continue
         out = PLOTS_DIR / name
         out.mkdir(exist_ok=True)
+        parts = production_parts(run, args.base_only)
+        print(f"    production: {len(parts)} part(s)"
+              + ("" if len(parts) == 1 else
+                 " (" + ", ".join(d.stem for d, _ in parts) + ")")
+              + (" [--base-only]" if args.base_only else ""))
         try:
-            write_log_data(find_log(run), out)
-            write_area_per_lipid(run, out)
+            write_log_data([log for _, log in parts], out)
+            write_area_per_lipid(run, out, [dcd for dcd, _ in parts])
         except (ValueError, OSError, IndexError, struct.error) as exc:
             print(f"    ERROR reading log/box: {str(exc)[:200]}")
             failed.append(name)
             continue
         if not args.skip_vmd:
-            last = -1
-            try:
-                nset, nvalid, last_step = dcd_frame_counts(run / DCD_NAME)
-            except (OSError, ValueError, struct.error) as exc:
-                print(f"    ERROR reading {DCD_NAME}: {str(exc)[:200]}")
-                failed.append(name)
-                continue
-            if nvalid == 0:
-                print(f"    ERROR {DCD_NAME} has no valid frames")
-                failed.append(name)
-                continue
-            if nvalid < nset:
-                last = nvalid - 1
-                print(f"    WARNING {DCD_NAME}: only {nvalid} of {nset} frames are valid "
-                      f"(empty after step {last_step}, probably a crash). "
-                      f"Analysing frames 0-{last} only.")
-            if not run_vmd(args.vmd, run, out, args.step, last):
+            dcds, frame_ts, bad = [], [], False
+            for dcd, _ in parts:
+                try:
+                    nset, steps = dcd_valid_steps(dcd)
+                except (OSError, ValueError, struct.error) as exc:
+                    print(f"    ERROR reading {dcd.name}: {str(exc)[:200]}")
+                    bad = True
+                    break
+                if not steps:
+                    print(f"    ERROR {dcd.name} has no valid frames")
+                    bad = True
+                    break
+                last = -1
+                if len(steps) < nset:
+                    last = len(steps) - 1
+                    print(f"    WARNING {dcd.name}: only {len(steps)} of {nset} frames are valid "
+                          f"(empty after step {steps[-1]}, probably a crash). "
+                          f"Analysing frames 0-{last} only.")
+                dcds.append((dcd, last))
+                frame_ts.extend(steps[::args.step])   # VMD loads each file with this stride
+            if bad or not run_vmd(args.vmd, run, out, args.step, dcds, frame_ts):
                 failed.append(name)
                 continue
         done.append(name)

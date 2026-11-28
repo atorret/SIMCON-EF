@@ -57,6 +57,12 @@ REPORT_NAME = "Plots_report.pdf"
 A4_LANDSCAPE = (11.69, 8.27)
 MAX_PANELS_PER_PAGE = 12
 
+# Time series files have the NAMD step number (TS) in column 0. It is shown as
+# time: every production run (step7*.inp) uses `timestep 2.0` fs.
+TIMESTEP_FS = 2.0
+NS_PER_STEP = TIMESTEP_FS * 1e-6
+P_TARGET = 1.01325                       # langevinPistonTarget (bar)
+
 # Palette (light, print-friendly). Categorical slots in fixed order.
 SURFACE = "#ffffff"
 INK = "#0b0b0b"
@@ -86,21 +92,30 @@ class Rule:
     title: str | None = None
     series: tuple[str, ...] = ()
     on: str = "name"
+    # minimum visible y-span as a fraction of |mean| (stops a ~1 % wiggle from
+    # being stretched over the whole axis); 0 = autoscale
+    min_rel_span: float = 0.0
+    # column 0 is multiplied by this when read (NS_PER_STEP: NAMD step -> ns)
+    xscale: float = 1.0
 
 
+TIME = "Time (ns)"
 RULES: list[Rule] = [
     Rule(r"(^|/)g\(r\)/[^/]+$", "rdf", "r (Å)", "g(r)", on="path"),
     Rule(r"(^|/)n\(r\)/[^/]+$", "cumulative", "r (Å)", "N(r)", on="path"),
-    Rule(r"energy", "timeseries", "Timestep", "Energy (kcal/mol)", "Energy"),
-    Rule(r"temp", "timeseries", "Timestep", "Temperature (K)", "Temperature"),
-    Rule(r"pres", "timeseries", "Timestep", "Pressure (bar)", "Pressure",
-         series=("instantaneous", "PRESSAVG")),
-    Rule(r"area_per_lipid", "timeseries", "Timestep", "Area per lipid (Å²)",
-         "Area per lipid"),
-    Rule(r"per_water", "timeseries", "Frame", "H-bonds per water molecule",
-         "H-bonds per water molecule"),
-    Rule(r"hydrogen|h_?bond", "timeseries", "Frame", "Number of H-bonds",
-         "Hydrogen bonds"),
+    Rule(r"energy", "timeseries", TIME, "Energy (kcal/mol)", "Energy",
+         xscale=NS_PER_STEP),
+    Rule(r"temp", "timeseries", TIME, "Temperature (K)", "Temperature",
+         xscale=NS_PER_STEP),
+    Rule(r"pres", "timeseries", TIME, "Pressure (bar)", "Pressure",
+         series=("instantaneous", "PRESSAVG"), xscale=NS_PER_STEP),
+    Rule(r"area_per_lipid", "timeseries", TIME, "Area per lipid (Å²)",
+         "Area per lipid", min_rel_span=0.08, xscale=NS_PER_STEP),
+    # H-bond files carry the same TS column as the others (see vmd_analysis.tcl)
+    Rule(r"per_water", "timeseries", TIME, "H-bonds per water molecule",
+         "H-bonds per water molecule", xscale=NS_PER_STEP),
+    Rule(r"hydrogen|h_?bond", "timeseries", TIME, "Number of H-bonds",
+         "Hydrogen bonds", xscale=NS_PER_STEP),
 ]
 DEFAULT_RULE = Rule(r".*", "line")
 
@@ -293,7 +308,7 @@ def load_file(path: Path, section_dir: Path, section: str) -> DataFile:
     if arr.shape[1] == 1:
         f.x, f.ys = np.arange(arr.shape[0], dtype=float), [arr[:, 0]]
     else:
-        f.x, f.ys = arr[:, 0], [arr[:, i] for i in range(1, arr.shape[1])]
+        f.x, f.ys = arr[:, 0] * f.rule.xscale, [arr[:, i] for i in range(1, arr.shape[1])]
 
     n = len(f.ys)
     if len(f.rule.series) == n:
@@ -355,12 +370,26 @@ def discover(root: Path, out_dir: Path) -> list[Section]:
 # --------------------------------------------------------------------------
 # Analysis
 # --------------------------------------------------------------------------
-def smooth3(y: np.ndarray) -> np.ndarray:
-    if len(y) < 3:
+def smooth(y: np.ndarray, w: int = 5) -> np.ndarray:
+    """Centred moving average (odd window); the edges keep the raw values."""
+    h = w // 2
+    if len(y) < w:
         return y.copy()
-    s = np.convolve(y, np.ones(3) / 3, mode="same")
-    s[0], s[-1] = y[0], y[-1]
+    s = np.convolve(y, np.ones(w) / w, mode="same")
+    s[:h], s[-h:] = y[:h], y[-h:]
     return s
+
+
+def block_sem(y: np.ndarray, nblocks: int = 5) -> float:
+    """Standard error of the mean from block averages.
+
+    Consecutive MD samples are correlated, so std/sqrt(N) is far too small;
+    averaging in a few long blocks gives a much more honest error."""
+    n = len(y) // nblocks
+    if n < 2:
+        return float("nan")
+    means = y[: n * nblocks].reshape(nblocks, n).mean(axis=1)
+    return float(np.std(means, ddof=1) / math.sqrt(nblocks))
 
 
 def running_mean(x: np.ndarray, y: np.ndarray, w: int):
@@ -371,12 +400,55 @@ def running_mean(x: np.ndarray, y: np.ndarray, w: int):
     return x[off:off + len(ym)], ym
 
 
+def fmt_time(ns: float) -> str:
+    return f"{ns:.2g} ns" if ns >= 1 else f"{ns * 1000:.3g} ps"
+
+
+def is_pressure(f: DataFile) -> bool:
+    return len(f.ys) == 2 and f.names[1] == "PRESSAVG"
+
+
+def pressure_average(x: np.ndarray, pavg: np.ndarray):
+    """Running average of the pressure over every MD step.
+
+    NAMD's PRESSAVG is NOT a running average: each row is the mean pressure over
+    the window since the previous energy output (outputEnergies = 2500 steps).
+    The windows tile the run, so weighting each row by its window length and
+    accumulating gives the exact average over all steps (the first row, at the
+    start of the run, covers a single step and gets weight ~0)."""
+    w = np.diff(x, prepend=x[0])
+    keep = w > 0
+    xs, ws, ps = x[keep], w[keep], pavg[keep]
+    return xs, np.cumsum(ws * ps) / np.cumsum(ws), ws, ps
+
+
+def block_means(x: np.ndarray, w: np.ndarray, y: np.ndarray, x0: float):
+    """Window-weighted block averages with a round block length (~5-12 blocks)."""
+    span = x[-1] - x0
+    for length in (0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 50):
+        if span / length <= 12:
+            break
+    mid = x - w / 2                                  # centre of each window
+    idx = np.floor((mid - x0) / length).astype(int)
+    xc, yc = [], []
+    for k in np.unique(idx):
+        sel = idx == k
+        if w[sel].sum() >= 0.5 * length:             # skip a short last block
+            xc.append(x0 + (k + 0.5) * length)
+            yc.append(np.sum(w[sel] * y[sel]) / w[sel].sum())
+    return length, np.asarray(xc), np.asarray(yc)
+
+
 def rdf_features(r: np.ndarray, g: np.ndarray) -> dict:
-    s = smooth3(g)
+    s = smooth(g, 5)
     gmax = s.max()
     peak = None
+    # First *significant* local maximum. The old 0.5*gmax threshold skipped a
+    # real first contact peak whenever a later shell was more than twice as high
+    # (P-Na+: sharp peak at 3.65 A ignored, 2nd shell at 5.15 A reported).
+    # Bumps below 0.25*gmax are sampling noise (e.g. the 0.17 blip at 3.3 A).
     for i in range(1, len(s) - 1):
-        if s[i] >= s[i - 1] and s[i] > s[i + 1] and s[i] >= 0.5 * gmax:
+        if s[i] >= s[i - 1] and s[i] > s[i + 1] and s[i] >= 0.25 * gmax:
             peak = i
             break
     if peak is None:
@@ -408,6 +480,7 @@ def analyse(sections: list[Section], equil_frac: float) -> None:
                 f.stats["equil_end"] = float(start)
                 f.stats["mean"] = [float(np.mean(y[mask])) for y in f.ys]
                 f.stats["std"] = [float(np.std(y[mask], ddof=1)) for y in f.ys]
+                f.stats["sem"] = [block_sem(y[mask]) for y in f.ys]
             elif f.kind == "rdf":
                 f.stats.update(rdf_features(f.x, f.ys[0]))
 
@@ -432,6 +505,12 @@ def subtitle(f: DataFile) -> str:
     if f.status in ("error", "empty", "zero"):
         return ""
     st = f.stats
+    if f.kind == "timeseries" and "mean" in st and is_pressure(f):
+        sem = st["sem"][1]
+        s = f"average {fmt_num(st['mean'][1])} bar"
+        if np.isfinite(sem):
+            s += f" (block SEM {fmt_num(sem, 2)})"
+        return s + f"   target {fmt_num(P_TARGET)} bar"
     if f.kind == "timeseries" and "mean" in st:
         unit = ""
         if f.rule.ylabel and "(" in f.rule.ylabel:
@@ -439,7 +518,9 @@ def subtitle(f: DataFile) -> str:
         parts = [f"{fmt_num(m)} ± {fmt_num(s, 2)}{unit}"
                  for m, s in zip(st["mean"], st["std"])]
         if len(parts) == 1:
-            return "mean " + parts[0]
+            sem = st.get("sem", [float("nan")])[0]
+            extra = f"   (block SEM {fmt_num(sem, 2)})" if np.isfinite(sem) else ""
+            return "mean " + parts[0] + extra
         return "   ".join(f"{n}: {p}" for n, p in zip(f.names, parts))
     if f.kind == "rdf" and "r_peak" in st:
         s = f"1st max {fmt_num(st['r_peak'], 3)} Å (g = {fmt_num(st['g_peak'], 3)})"
@@ -508,10 +589,51 @@ def draw_timeseries(ax, f: DataFile, compact: bool) -> None:
         w = max(3, int(round(len(y) / 15)) | 1)
         ax.plot(x, y, color=BLUE_LIGHT, lw=1.0, label="data")
         xm, ym = running_mean(x, y, w)
-        ax.plot(xm, ym, color=BLUE_DARK, lw=2.0, label=f"running mean ({w} pts)")
+        width = f"{w} pts"
+        if f.rule.xscale != 1.0 and len(x) > 1:          # x is time in ns
+            width = fmt_time(w * float(np.median(np.diff(x))))
+        ax.plot(xm, ym, color=BLUE_DARK, lw=2.0, label=f"running mean ({width})")
         if "mean" in f.stats:
             ax.axhline(f.stats["mean"][0], color=INK2, lw=0.9, ls=(0, (4, 3)),
                        label="mean (after equil.)")
+    elif is_pressure(f):
+        # Instantaneous pressure swings by hundreds of bar, while its average is
+        # ~1 bar, so the average gets its own (right) axis. PRESSAVG itself is a
+        # 5 ps window average (looks like noise), so it is not drawn directly:
+        # the right axis shows the running average over all steps and block means.
+        ax.plot(x, f.ys[0], color=BLUE_LIGHT, lw=0.8, label="instantaneous (left)",
+                zorder=2)
+        ax2 = ax.twinx()
+        ax2.grid(False)
+        ax2.spines["right"].set_visible(True)
+        ax2.spines["right"].set_color(AXIS)
+        xs, run, ws, ps = pressure_average(x, f.ys[1])
+        length, xb, yb = block_means(xs, ws, ps, float(x.min()))
+        ax2.axhline(P_TARGET, color=INK2, lw=0.9, ls=(0, (4, 3)), label="target 1 atm")
+        ax2.plot(xs, run, color=SERIES[1], lw=2.0, label="running average (right)",
+                 zorder=4)
+        ax2.plot(xb, yb, "o", ms=5, mfc=SERIES[1], mec=SURFACE, mew=1.2, zorder=5,
+                 label=f"{fmt_time(length)} block means (right)")
+        ax2.set_ylabel("Average (bar)", color=SERIES[1])
+        ax2.tick_params(axis="y", colors=SERIES[1])
+        # scale from after equilibration: the running average starts on a few
+        # short windows and swings far more than it does later
+        keep = xs >= f.stats.get("equil_end", x.min())
+        yy = np.concatenate([run[keep] if keep.sum() >= 2 else run, yb, [P_TARGET]])
+        ylo, yhi = yy.min(), yy.max()
+        span = max(yhi - ylo, 2.0)
+        ax2.set_ylim(ylo - 0.1 * span, yhi + 0.45 * span)   # room for the legend
+        h1, l1 = ax.get_legend_handles_labels()
+        h2, l2 = ax2.get_legend_handles_labels()
+        lo, hi = np.min(f.ys[0]), np.max(f.ys[0])
+        pad = (hi - lo) or 1.0
+        ax.set_ylim(lo - 0.05 * pad, hi + (0.38 if compact else 0.22) * pad)
+        ax.set_xlim(x.min(), x.max())
+        ax.set_xlabel(scaled_axis(ax, x, f.rule.xlabel))
+        ax.set_ylabel(f.rule.ylabel or "")
+        ax.legend(h1 + h2, l1 + l2, loc="upper right", ncol=1 if compact else 3,
+                  handlelength=1.6, borderaxespad=0.3)
+        return
     else:
         for i, (y, name) in enumerate(zip(f.ys, f.names)):
             ax.plot(x, y, color=SERIES[i % len(SERIES)],
@@ -520,6 +642,11 @@ def draw_timeseries(ax, f: DataFile, compact: bool) -> None:
     ax.set_xlim(x.min(), x.max())
     # headroom at the top so the legend never sits on the data
     lo, hi = min(np.min(y) for y in f.ys), max(np.max(y) for y in f.ys)
+    if f.rule.min_rel_span and "mean" in f.stats:
+        need = f.rule.min_rel_span * abs(f.stats["mean"][0])
+        if hi - lo < need:                     # centre the data in a wider window
+            mid = (hi + lo) / 2
+            lo, hi = mid - need / 2, mid + need / 2
     pad = (hi - lo) or abs(hi) or 1.0
     ax.set_ylim(lo - 0.05 * pad, hi + (0.38 if compact else 0.22) * pad)
     ax.set_xlabel(scaled_axis(ax, x, f.rule.xlabel))
@@ -644,7 +771,7 @@ def render_grid_page(pdf: PdfPages, spec: PageSpec, stamp: str) -> None:
     # cap the row height so a single row of panels is not stretched
     bottom = max(0.085, 0.83 - 0.40 * rows)
     gs = fig.add_gridspec(rows, cols, left=0.065, right=0.965, top=0.83,
-                          bottom=bottom, wspace=0.30, hspace=0.75 if rows > 1 else 0.3)
+                          bottom=bottom, wspace=0.36, hspace=0.75 if rows > 1 else 0.3)
     for i, f in enumerate(spec.files):
         ax = fig.add_subplot(gs[i // cols, i % cols])
         draw(ax, f, compact=cols > 2 or rows > 2)
@@ -771,12 +898,17 @@ def main(argv: list[str] | None = None) -> int:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     report = out_dir / REPORT_NAME
-    with PdfPages(report) as pdf:
-        render_index(pdf, lines, n_index + len(pages), stamp, root)
-        for spec in pages:
-            render_grid_page(pdf, spec, stamp)
-        meta = pdf.infodict()
-        meta["Title"] = "Projecte Turri - simulation plots"
+    try:
+        with PdfPages(report) as pdf:
+            render_index(pdf, lines, n_index + len(pages), stamp, root)
+            for spec in pages:
+                render_grid_page(pdf, spec, stamp)
+            meta = pdf.infodict()
+            meta["Title"] = "Projecte Turri - simulation plots"
+    except PermissionError:
+        # usually the old report is open in a PDF viewer (Windows locks it)
+        print(f"WARNING: could not write {report} (is it open in a PDF viewer?). "
+              "Close it and run again; the individual figures are still written.")
 
     n_fig = 0
     if not args.no_individual:

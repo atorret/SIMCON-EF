@@ -2,10 +2,11 @@
 #
 # Not run directly: run_analysis.py writes a small header that sets
 #   PSF   structure file (step5_input.psf)
-#   DCD   trajectory (step7_production.dcd)
+#   DCDS  list of trajectory files and the last frame to read from each
+#         ({step7_production.dcd -1 step7.1_production.dcd -1 ...}; -1 = all,
+#         lower when the end of a file is corrupt), loaded one after another
 #   OUT   output folder (Plots/<Section>)
 #   STEP  frame stride (1 = every frame)
-#   LAST  last trajectory frame to read (-1 = all; set lower when the end is corrupt)
 # and then sources this file with  vmd -dispdev text -e <header>.
 #
 # Writes into OUT:
@@ -13,6 +14,7 @@
 #   N(r)/<pair>.dat               r  n(r)   (running coordination number)
 #   Hydrogen_bonds.dat            frame  number of water-water H-bonds
 #   Hydrogen_bonds_per_water.dat  frame  H-bonds per water molecule (2 N_HB / N_water)
+# (run_analysis.py then replaces the frame numbers by MD timesteps)
 #
 # Selections and settings follow the project brief.
 
@@ -25,6 +27,14 @@ set PAIRS {
     N_Cl   {type NTL}  {type CLA}
     P_Na   {type PL}   {type SOD}
     P_Cl   {type PL}   {type CLA}
+}
+# Pairs whose selections include atoms of the SAME molecule: {name {r_cut n_intra}}.
+# Ow-Hw sees the 2 covalently bonded H of each water (a spike of g ~ 45 at 0.96 A
+# and N(r) = 2 from 1 A on), which buries the real intermolecular H-bond peak
+# (~1.8 A). Bins below r_cut are pure intramolecular, so g(r) is zeroed there and
+# n_intra is subtracted from N(r) beyond it.
+set INTRA {
+    Ow_Hw  {1.2 2}
 }
 set GOFR_DELTA 0.1     ;# bin width (Å)
 set GOFR_RMAX  10.0    ;# maximum r (Å)
@@ -41,13 +51,13 @@ proc write_columns {path xs ys} {
 }
 
 if {![info exists STEP]} { set STEP 1 }
-if {![info exists LAST]} { set LAST -1 }
-
 mol new $PSF type psf waitfor all
-mol addfile $DCD type dcd first 0 last $LAST step $STEP waitfor all
+foreach {dcd last} $DCDS {
+    mol addfile $dcd type dcd first 0 last $last step $STEP waitfor all
+}
 set nframes [molinfo top get numframes]
-say "loaded $nframes frames (stride $STEP)"
-if {$nframes < 1} { error "no frames in $DCD" }
+say "loaded $nframes frames from [expr {[llength $DCDS] / 2}] file(s) (stride $STEP)"
+if {$nframes < 1} { error "no frames in $DCDS" }
 
 file mkdir [file join $OUT "G(r)"] [file join $OUT "N(r)"]
 
@@ -67,6 +77,19 @@ foreach {name s1 s2} $PAIRS {
     set res [measure gofr $a $b delta $GOFR_DELTA rmax $GOFR_RMAX usepbc 1 \
                  first 0 last -1 step 1]
     lassign $res r g n
+    if {[dict exists $INTRA $name]} {
+        lassign [dict get $INTRA $name] rcut nintra
+        set g2 {}; set n2 {}
+        foreach ri $r gi $g ni $n {
+            if {$ri < $rcut} {
+                lappend g2 0.0; lappend n2 0.0
+            } else {
+                lappend g2 $gi; lappend n2 [expr {$ni - $nintra}]
+            }
+        }
+        set g $g2; set n $n2
+        say "$name: removed intramolecular part (r < $rcut A, N - $nintra)"
+    }
     write_columns [file join $OUT "G(r)" "$name.dat"] $r $g
     write_columns [file join $OUT "N(r)" "$name.dat"] $r $n
     say [format "%-6s %5d x %5d atoms  %.1f s" $name $na $nb \

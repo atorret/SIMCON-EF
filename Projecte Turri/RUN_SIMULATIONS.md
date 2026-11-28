@@ -94,6 +94,41 @@ bash run_namd.sh charmm-N-64/charmm-gui-9562164596/namd 6.4 6.6    # force: (re)
 Add `nohup ... > some.log 2>&1 &` around it to keep it running in the background.
 Giving a first step **re-runs it even if it was finished**, overwriting its results.
 
+## Extending the production (more ns, better g(r))
+
+1 ns of production is short for the ion g(r) (only 17 Na⁺ / 17 Cl⁻). `extend_production.sh`
+makes the production **longer by continuing it** from where step 7 ended. Nothing is redone:
+the existing 1 ns stays and the new time is added after it.
+
+```bash
+cd "/mnt/c/Users/Usuario/Documents/Arnau/Uni/4rt/SIMCOM/Github/Projecte Turri"
+bash extend_production.sh                      # asks how many ns, which systems, sequential/parallel
+bash extend_production.sh -t 9 -s all --dry-run   # only shows the plan + time estimate, runs nothing
+nohup bash extend_production.sh -t 9 -s all > extend.log 2>&1 &   # +9 ns on all 5, one after another
+nohup bash extend_production.sh -t 4 -s ORG,N64 --parallel > extend.log 2>&1 &
+```
+
+- **Systems**: `ORG` (Step3), `T283`, `T323`, `N64`, `N192`, or `all`.
+- **Time** (`-t`) is in **ns** and is split into parts of 1 ns (`-c` to change it):
+  `step7.1_production`, `step7.2_production`, … Each part starts from the final
+  `.coor/.vel/.xsc` of the previous one, and the timestep keeps counting (`firsttimestep`).
+  Frames are still saved every 2500 steps (5 ps), so 9 extra ns gives 1800 extra frames.
+- **Interrupted?** Run the same command with `--resume` (or simply again without `-t`):
+  finished parts are skipped. Running it again *with* `-t` **adds** more time.
+  The plan is in `extend_plan.txt` in each `namd` folder.
+- **Sequential** (default) or **`--parallel`**: in parallel every system runs at the same time,
+  sharing the 10 CPU threads and the single GPU. On this laptop that is usually **not faster**
+  overall and it runs hotter, so sequential is recommended.
+- **Time needed**: the script prints an estimate from the first nanosecond.
+  About 38 min per ns for the 128-lipid systems, so **+9 ns ≈ 6 h per system**.
+  N-64 is faster and N-192 slower.
+- With `nohup` there is no terminal to answer questions, so give `-t` and `-s` on the command line.
+
+After it finishes, `python Plots/run_analysis.py` (or `Plots/rerun_analysis.ps1`) **automatically
+joins** the first nanosecond and every finished part: one energy/temperature/pressure series, one
+area-per-lipid series, and g(r)/N(r)/H-bonds over all frames. Use `-BaseOnly` / `--base-only` to
+analyse only the first nanosecond, for a before/after comparison.
+
 ## Where the results are
 
 Each `namd` folder ends with:
