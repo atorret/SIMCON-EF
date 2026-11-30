@@ -12,13 +12,17 @@
 !   - position array allocated with the actual N
 !   - structure factor S(k) on the k grid of the box, Bragg peaks S(G) of
 !     the fcc lattice and translational order parameter Phi (111 peaks)
+!   - restart option (istart = 1): start from oldconf.data (heating/cooling scans)
+!   - equilibration log (U, Phi, deltax, acceptance)
 !
-! Input : mc-solid.data
-! Output: energy-mc_TX.XX.dat   (cycle, U*/N)
+! Input : mc-solid.data, oldconf.data (only if istart = 1)
+! Output: equil-mc_TX.XX.dat    (cycle, U*/N, Phi, deltax*, acceptance) during equilibration
+!         energy-mc_TX.XX.dat   (cycle, U*/N)
 !         pressure-mc_TX.XX.dat (cycle, P*)
 !         rdf-mc_TX.XX.dat      (r*, g(r))
 !         sk-mc_TX.XX.dat       (k*, S(k), number of k vectors in the shell)
-!         sk-lattice.dat        (same for the perfect fcc lattice, T* = 0)
+!         sk-lattice.dat        (same for the perfect fcc lattice, T* = 0; istart = 0)
+!         sk-initial.dat        (same for the restart configuration; istart = 1)
 !         bragg-mc_TX.XX.dat    (h2+k2+l2, G*, S(G)/N, sigma, error of mean, nvec)
 !         order-mc_TX.XX.dat    (cycle, Phi)
 !         mc-summary.dat        (one line per run: parameters + results)
@@ -35,7 +39,7 @@ program mcsolid
     ! ##################################################
     ! 1. Defining dimensions and declaring variables
     ! ##################################################
-    integer :: ncycl, nsamp, nequil, natoms, iseed, nadjust
+    integer :: ncycl, nsamp, nequil, natoms, iseed, nadjust, istart
     integer :: icycl, is, l, k, nseed
     integer(8) :: nacc, natt
     real(dp) :: tref, sigma, epsil, deltax, rho, rc
@@ -61,7 +65,7 @@ program mcsolid
     real(dp) :: mean_phi, sig_phi, err_phi, mean_s, sig_s, err_s
 
     integer, allocatable :: seed(:)
-    character(len=64) :: fener, fpres, frdf, fsk, fbragg, forder
+    character(len=64) :: fener, fpres, frdf, fsk, fbragg, forder, fequil
     logical :: exists
 
     ! ##################################################
@@ -76,6 +80,7 @@ program mcsolid
     read(1,*) rho
     read(1,*) iseed
     read(1,*) nsampk, kmax                  ! S(k) every nsampk cycles, for |k| <= kmax (1/sigma)
+    read(1,*) istart                        ! 0: perfect fcc lattice, 1: read oldconf.data (A)
     close(1)
 
     ! Reproducible random numbers
@@ -87,12 +92,22 @@ program mcsolid
     if (tref <= 0.0_dp) stop 'ERROR: T* must be > 0'
     if (rho  <= 0.0_dp) stop 'ERROR: rho* must be > 0'
     if (mod(ncycl, nsampk) /= 0) stop 'ERROR: ncycl must be a multiple of nsampk'
+    nadjust = 100 * natoms                  ! adjust deltax every 100 sweeps (equilibration only)
+    if (mod(nadjust, nsampk) /= 0) stop 'ERROR: 100*N must be a multiple of nsampk (equil log)'
+    if (istart /= 0 .and. istart /= 1) stop 'ERROR: istart must be 0 (fcc) or 1 (oldconf.data)'
 
     ! ##################################################
-    ! 3-4. Initial configuration: perfect fcc lattice, reduced units
+    ! 3-4. Initial configuration, reduced units:
+    !      istart = 0 -> perfect fcc lattice at rho*
+    !      istart = 1 -> configuration saved by a previous run (newconf.data
+    !                    copied as oldconf.data), same N and rho*
     ! ##################################################
     allocate(r(3, natoms))
-    call fcc_lattice(natoms, rho, r, boxlength, ncell)
+    if (istart == 0) then
+        call fcc_lattice(natoms, rho, r, boxlength, ncell)
+    else
+        call read_conf(natoms, rho, sigma, r, boxlength, ncell)
+    end if
 
     ! ##################################################
     ! 4b. k vectors compatible with the periodic box, |k| <= kmax
@@ -121,12 +136,18 @@ program mcsolid
     write(*,'(a,f8.4,a,i4,a,f8.4,a,i8)') ' S(k): dk* =', dk, '   nmax =', nmax, &
                                          '   kmax* =', nmax * dk, '   k vectors =', nk
 
-    ! S(k) of the perfect lattice (reference + check: S(G)/N = 1, Phi = 1)
+    ! S(k) of the initial configuration
+    !   fcc: T* = 0 reference + check (S(G)/N = 1, Phi = 1)
+    !   restart: Phi of the starting configuration (~0.04 for a liquid)
     call sample_sk(natoms, r, nmax, dk, nk, kv, kn2, km2, n2max, nvec_n2, maxm2, nvec_m2, &
                    sk_now, sfam_now, phi)
-    write(*,'(a,f10.6,a,f10.6,a,f10.6)') ' perfect fcc: Phi =', phi, '   S(111)/N =', &
+    write(*,'(a,f10.6,a,f10.6,a,f10.6)') ' initial configuration: Phi =', phi, '   S(111)/N =', &
                                          sfam_now(3) / natoms, '   S(200)/N =', sfam_now(4) / natoms
-    call write_sk('sk-lattice.dat', n2max, nvec_n2, dk, sk_now, 1)
+    if (istart == 0) then
+        call write_sk('sk-lattice.dat', n2max, nvec_n2, dk, sk_now, 1)
+    else
+        call write_sk('sk-initial.dat', n2max, nvec_n2, dk, sk_now, 1)
+    end if
 
     vol = boxlength**3
     rc  = min(5.0_dp, 0.5_dp * boxlength)
@@ -138,14 +159,12 @@ program mcsolid
     allocate(useries(ncycl / nsamp), pseries(ncycl / nsamp))
     nsamples = 0
 
-    nadjust = 100 * natoms                  ! adjust deltax every 100 sweeps (equilibration only)
-
     call energy(natoms, r, boxlength, rc, epot)
 
     write(*,'(a,f8.4,a,f8.4,a,f8.4,a,f8.4)') ' T* =', tref, '   rho* =', rho, &
                                              '   L* =', boxlength, '   rc* =', rc
-    ! static energy of the perfect lattice (check against the analytic fcc lattice sum)
-    write(*,'(a,f12.6,a,f12.6)') ' U*/N perfect fcc (truncated) =', epot / real(natoms, dp), &
+    ! energy of the initial configuration (fcc: check against the analytic lattice sum)
+    write(*,'(a,f12.6,a,f12.6)') ' U*/N initial configuration (truncated) =', epot / real(natoms, dp), &
                                  '   + tail =', epot / real(natoms, dp) + utail
     write(*,'(a,i12,a,i12,a,i8)') ' nequil =', nequil, '   ncycl =', ncycl, '   nsamp =', nsamp
 
@@ -156,9 +175,13 @@ program mcsolid
     write(fsk,   '(a,f4.2,a)') 'sk-mc_T',       tref, '.dat'
     write(fbragg,'(a,f4.2,a)') 'bragg-mc_T',    tref, '.dat'
     write(forder,'(a,f4.2,a)') 'order-mc_T',    tref, '.dat'
+    write(fequil,'(a,f4.2,a)') 'equil-mc_T',    tref, '.dat'
     open(3, file=trim(fener), status='replace')
     open(4, file=trim(fpres), status='replace')
     open(7, file=trim(forder), status='replace')
+    open(10, file=trim(fequil), status='replace')
+    write(10,'(a)') '# cycle     U*/N          Phi           deltax*       acc(window)'
+    write(10,'(i12,4es14.6)') 0, epot / real(natoms, dp) + utail, phi, deltax, -1.0_dp
 
     ! ################################################
     ! 5. Start the loop to generate new configurations
@@ -170,7 +193,17 @@ program mcsolid
         natt = natt + 1
 
         if (icycl <= nequil) then
-            ! 5.1 Equilibration: tune deltax towards 50 % acceptance, no sampling
+            ! 5.1 Equilibration: tune deltax towards 50 % acceptance, no averages.
+            !     Log every nsampk cycles: U (running energy, no extra cost), Phi,
+            !     deltax in use and acceptance of the current 100-sweep window
+            !     (written before the adjustment, so at the adjustment step it is
+            !     the acceptance of the whole window that deltax produced)
+            if (mod(icycl, nsampk) == 0) then
+                call sample_sk(natoms, r, nmax, dk, nk, kv, kn2, km2, n2max, nvec_n2, maxm2, &
+                               nvec_m2, sk_now, sfam_now, phi)
+                write(10,'(i12,4es14.6)') icycl, epot / real(natoms, dp) + utail, phi, deltax, &
+                                          real(nacc, dp) / real(natt, dp)
+            end if
             if (mod(icycl, nadjust) == 0) then
                 accrate = real(nacc, dp) / real(natt, dp)
                 deltax = deltax * min(max(accrate / 0.5_dp, 0.5_dp), 1.5_dp)
@@ -202,6 +235,7 @@ program mcsolid
     close(3)
     close(4)
     close(7)
+    close(10)
 
     accrate = real(nacc, dp) / real(natt, dp)
 
@@ -307,6 +341,43 @@ subroutine fcc_lattice(natoms, rho, r, boxlength, ncell)
     write(*,'(a,i4,a,f9.5,a,f9.5)') ' fcc lattice: ncell =', ncell, '   a* =', a, &
                                     '   r_nn* = a/sqrt(2) =', a / sqrt(2.0_dp)
 end subroutine fcc_lattice
+
+! *********************************************************
+! subroutine read_conf: restart from oldconf.data (format of newconf.data:
+!   N lines x y z in A, then the box length in A). Converted to reduced units.
+!   The box must match N and rho* of this run (fixed-density restart), and
+!   ncell is still needed to locate the fcc Bragg vectors on the k grid.
+! *********************************************************
+subroutine read_conf(natoms, rho, sigma, r, boxlength, ncell)
+    implicit none
+    integer, parameter :: dp = kind(0.d0)
+    integer, intent(in) :: natoms
+    real(dp), intent(in) :: rho, sigma
+    real(dp), intent(out) :: r(3,natoms), boxlength
+    integer, intent(out) :: ncell
+
+    integer :: is
+    real(dp) :: lexpected
+
+    ncell = nint((real(natoms, dp) / 4.0_dp)**(1.0_dp/3.0_dp))
+    if (4 * ncell**3 /= natoms) stop 'ERROR: restart needs N = 4 n^3 (same box as the fcc runs)'
+
+    open(2, file='oldconf.data', status='old')
+    do is = 1, natoms
+        read(2,*) r(:,is)
+    end do
+    read(2,*) boxlength
+    close(2)
+
+    r = r / sigma
+    boxlength = boxlength / sigma
+    lexpected = (real(natoms, dp) / rho)**(1.0_dp/3.0_dp)
+    if (abs(boxlength - lexpected) > 1.0e-8_dp * lexpected) &
+        stop 'ERROR: oldconf.data box length does not match N and rho*'
+    call pbc(natoms, r, boxlength)
+
+    write(*,'(a,f9.5)') ' restart from oldconf.data: L* =', boxlength
+end subroutine read_conf
 
 ! *********************************************************
 ! subroutine kvectors: list of wave vectors k = (2 pi / L) (nx,ny,nz)
