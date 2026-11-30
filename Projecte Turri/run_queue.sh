@@ -19,6 +19,7 @@ ROOT="$(pwd)"
 N64="charmm-N-64/charmm-gui-9562164596"
 ORG="charmm-ORG/charmm-gui-9562151784"
 N192="charmm-N-192/charmm-gui-9562196952"
+COL="charmm-Colesterol/charmm-gui-9603894252"
 TEMPS=(283 323)
 
 log() { echo "[$(date '+%F %T')] $*"; }
@@ -45,6 +46,7 @@ log "QUEUE START"
 run "$N64/namd"
 run "$ORG/namd"
 run "$N192/namd"
+run "$COL/namd"
 for T in "${TEMPS[@]}"; do
     make_temp "$T"
     run "$ORG/namd-TEMP-$T"      # resumes: 6.1-6.5 are already finished, so it runs 6.6 and 7
