@@ -467,9 +467,100 @@ So 4×10⁴ sweeps / (2τ) ≈ 500–2500 independent samples: **the production 
 
 It was tested by executing all cells in order; there is no nbconvert on this PC.
 
-**Open point:** the heat T\* = 0.5 energy, −7.887, lies *below* the harmonic estimate −8.599 + 0.75 = −7.849. Check
-whether the effective slope dU/dT (≈ 1.32 between 0.5 and 1.0) is consistent with a T-dependent lattice energy or the
-harmonic picture; do this in the notebook.
+**Open point (closed in 5.9):** the heat T\* = 0.5 energy, −7.887, lies *below* the harmonic estimate
+−8.599 + 0.75 = −7.849. Answer: the slope at T → 0 is harmonic (1.487 ± 0.006 vs 1.497), and the deviation is
+anharmonic, starting at order T² with a negative coefficient.
+
+### 5.9 Step 8a: g(r), S(k), Debye–Waller and harmonic checks (session 3)
+
+**Git:** `runs/` and `runs_test/` added to `.gitignore` (user decision: raw output is not committed; regenerate with
+`run_all.py`).
+
+**New file `simulation/analysis/crystal.py`** (checks in `checks/check_crystal.py`, all pass):
+- `fcc_sites`: the same sites and order as the Fortran `fcc_lattice`.
+- `msd_from_sites`, `site_occupancy`: ⟨u²⟩ from each atom's own site or from its nearest site, after removing the
+  centre-of-mass drift (iterated until stable); counts hops and defects.
+- `debye_waller_fit`: weighted fit of ln S(G)/N against G².
+- `lj_hessian`, `harmonic_u2_over_T`: exact harmonic lattice dynamics of the 500-atom box with the same cutoff
+  r_c = L/2.
+
+**Checks:**
+- The perfect lattice gives S(G)/N = 1 for all 8 families.
+- A synthetic Gaussian crystal (⟨u²⟩ = 0.02, centre of mass shifted) is recovered by both the direct method (0.0196)
+  and the Debye–Waller fit (0.0196, intercept 1e-5).
+- A synthetic swap plus vacancy is counted correctly.
+- The second-derivative matrix matches finite differences of the directly summed energy to about 1e-7 relative.
+  It has exactly 3 zero modes (the box translations) and no negative modes, so the lattice is mechanically stable.
+
+**Finding: atoms hop near the superheating limit.** Final configurations of the heating runs:
+- T\* ≤ 2.5: no atom has left its site.
+- **T\* = 2.6: 78 atoms are off their original sites, with 1 vacancy and 1 interstitial** left over. This matches the
+  partial melt that recrystallised (5.8): the molten region shuffled its atoms and left a Frenkel pair.
+- **T\* = 2.7: 4 atoms exchanged sites**, with no defect.
+- So the direct ⟨u²⟩ must use the nearest site. The first check, which assumed atoms stay on their own sites, failed
+  at 2.7, and that is how this was found.
+
+**Debye–Waller (figure `debye_waller.pdf`):**
+- ln S(G)/N is linear in G², with intercept ≈ 0 at low T (−0.0003 ± 0.0003 at T\* = 0.5).
+- The intercept becomes increasingly negative at high T (−0.05 at T\* = 2.5) and the residuals grow. Vibrations become
+  **non-Gaussian (anharmonic)** before melting.
+
+| | ⟨u²⟩/T |
+|---|---|
+| **harmonic lattice dynamics, no free parameters** | **0.01207** |
+| Debye–Waller, T\* = 0.5 | 0.01200 (−0.6 %) |
+| Debye–Waller, T\* = 1.0 | 0.01181 |
+| Debye–Waller, T\* = 2.0 | 0.01202 |
+| Debye–Waller, T\* = 2.5 | 0.01260 (+4 %, anharmonic softening) |
+| Einstein model | 0.00759 (37 % too low: long-wavelength phonons dominate ⟨u²⟩, ⟨1/ω²⟩ > 1/⟨ω²⟩) |
+
+- The direct snapshot ⟨u²⟩ agrees with the Debye–Waller value within about ±5–15 %, as expected for a single
+  configuration.
+- **Lindemann ratio** √⟨u²⟩/r_nn: 0.10 at T\* = 1, 0.143 at 2.0, 0.163 at 2.5, **0.172 at the superheating limit 2.7**.
+  The classical Lindemann criterion for melting is about 0.10–0.15; we exceed it because the crystal is superheated
+  (no surface or defect to start melting from). This is a nice point for the report.
+
+**Harmonic check of U(T) (figure `harmonic_U.pdf`):**
+- U_lattice = −8.599041 (Fortran, equal to `check_fcc.py`). Harmonic slope (3N−3)/(2N) = 1.4970.
+- The weighted fit for T\* ≤ 2, U − U_lat = aT + bT² + cT³, gives **a = 1.487 ± 0.003** (χ²/dof = 4.1, so the real
+  error is about ±0.006). That is equipartition to within about 1 %.
+- With a fixed at 1.497: b = −0.166, c = +0.042. **The anharmonic energy is negative**: −0.036 at T\* = 0.5,
+  −0.12 at 1.0, −0.34 at 2.0, −0.42 at 2.7.
+- The pure-LJ crystal sits below the harmonic line. The atoms explore the softer, attractive side of the asymmetric LJ
+  well, where the energy rises more slowly than in the harmonic approximation.
+- (The older "slope 1.32" in 5.6 was a chord between T\* = 0.5 and 1.0 and already included the anharmonic term.)
+
+**g(r) (figure `gr.pdf`, Q4):**
+
+| run | r_peak | g_peak | first min r | g_min |
+|---|---|---|---|---|
+| heat T\* = 1 (crystal) | 1.067 | 4.42 | 1.317 | 0.10 |
+| heat T\* = 2 (crystal) | 1.048 | 3.34 | 1.355 | 0.35 |
+| quench T\* = 2 (liquid) | 1.009 | 3.13 | 1.432 | 0.52 |
+| heat T\* = 3 (liquid) | 0.990 | 2.81 | 1.432 | 0.59 |
+| heat T\* = 4 (liquid) | 0.990 | 2.62 | 1.432 | 0.63 |
+
+- **Crystal:** sharp peaks at the fcc shells r_nn√m. Shells 1, 3, 5 and 6 are clearly resolved. The m = 2 shell at
+  1.538 is only a shoulder (6 neighbours only), and the deep first minimum means atoms almost never sit between shells.
+  On heating, the peaks broaden and drop (Debye–Waller in real space), but stay at the lattice positions.
+- **Melting:** the structure beyond the first shell is lost. The split second peak of the crystal (1.88 and 2.17)
+  becomes one broad liquid peak at about 1.95, and the oscillations decay within about 3σ.
+- The first peak moves inwards (1.067 → 0.99) and the first minimum moves outwards (1.32 → 1.43). Atoms in the liquid
+  get closer to each other because they are no longer held at lattice sites, and the liquid's first shell is broader.
+- **Same T\* = 2, crystal vs supercooled liquid:** the cleanest comparison, since T and ρ are equal. Only the state
+  differs, and the long-range order is clearly the difference.
+
+**S(k) (figure `sk.pdf`, Q4):**
+- **Crystal:** Bragg peaks at the 8 fcc families (111, 200, 220, 311, 222, 400, 331, 420), about 10² in the shell
+  average, on a diffuse background of about 0.1–1.
+  - The diffuse background rises from T\* = 1 to 2: that is thermal diffuse scattering, the intensity moved out of the
+    Bragg peaks by the Debye–Waller factor.
+  - At small k, S(k) → small values: the crystal is nearly incompressible.
+- **Liquid:** no Bragg peaks. There is a main peak at k ≈ 7.2 with height 2.8 (T\* = 3) and 2.5 (T\* = 4), then
+  damped oscillations around 1. The peak sits near the former G₁₁₁ = 7.08, because the liquid keeps the same
+  nearest-neighbour distance.
+- The liquid peak height of 2.8 is close to the Hansen–Verlet freezing value of about 2.85 for S(k_max). That fits
+  T\* = 3 being close to freezing at this density. **Check the exact criterion value in the literature before using it.**
 
 ---
 
@@ -540,7 +631,7 @@ crystalline above melting, which is what extra 5's hysteresis loop shows.
 | 5 | driver | `run_all.py` + full rehearsal | ✅ |
 | 6 | production | overnight `python run_all.py`: heat (24 T), melt, quench (24 T), chain (14 T). Finished OK in 4 h 41 min (see 5.6) | ✅ |
 | 7 | checks | first look (5.6), orientation-independent order (5.7), stationarity, block errors and Δ (5.8) | ✅ |
-| 8 | analysis | `plots_project.ipynb`: T\* = 1–4 g(r), S(k), U, P; Φ(T) and hysteresis; Debye–Waller fit; real units (Q2); S(k) direct vs FT of g(r) | **in progress**: done §1 hysteresis, §1b melting traces, §2 block errors, §3 Δ, §4 table with real units. Next: g(r), S(k) at T* = 1–4 (Q4), Debye–Waller (extra 3), harmonic check of U(T) |
+| 8 | analysis | `plots_project.ipynb` §1–4 (hysteresis, melting, block errors, Δ, T\* = 1–4 table) and §5–8 (g(r), S(k), Debye–Waller, harmonic U(T)); see 5.8 and 5.9. Remaining options: S(k) direct vs FT of g(r); g(r) of the cooling branch | ✅ (core) |
 | 9 | report | LaTeX, Questions 1–4 | todo |
 
 ### Tonight: how to launch
