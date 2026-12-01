@@ -273,6 +273,204 @@ and can be compared with `newconf.data`.
 - **Melt at T\* = 6:** the crystal is gone within 1000 sweeps (U −8.6 → about −0.3, Φ about 0.03–0.07), then a flat plateau
   up to 8000 sweeps. Δ converges to **0.196** at 50 % acceptance (vs about 0.12 in the T\* = 1 crystal: more room to move in a liquid).
 
+### 5.6 Overnight run (session 3, 2026-12-01): first look
+
+**Run:** started 2026-11-30 19:13:11, `=== all runs finished OK ===` at 23:54:24 (4 h 41 min). 63 runs (24 heat +
+1 melt + 24 quench + 14 chain), 189 MB in `runs/`. The heat + quench pool finished at 22:30; the serial chain set the
+total time. **Melt OK: ⟨Φ⟩ = 0.0527.** Δ ended at 50 ± 1 % acceptance in every run except heat T2.80 (47 %, which
+melted during production).
+
+**Heating (from fcc):**
+- Crystal (Φ 0.95 → 0.72) up to **T\* = 2.7**.
+- **T\* = 2.8 melted during production** (Φ 0.73 → 0.03 after about 1/4 of the run, σ_Φ = 0.26). That run mixes
+  crystal and liquid, so it **cannot be quoted as an equilibrium average**; use it as a time-series figure of melting.
+- **T\* = 2.9 melted near the end of equilibration** (the log shows Φ 0.64 → 0.08), so its production is clean liquid.
+- T\* ≥ 3.0 liquid (Φ ≈ 0.06, the finite-N liquid level).
+- **Superheating:** the crystal survives up to 2.7, above the expected melting T\* ≈ 2.6 (to be verified in the literature).
+- The jump in U at melting is 2.7 → 2.9: −4.98 → −3.50 (latent heat ≈ 1.5ε per atom). For P it is 23.6 → 31.8.
+
+**Quench (T\* = 6 liquid dropped directly to T) and chain (cooled step by step):**
+- They agree with each other and with heating above 2.9 (for example T\* = 4: U = −2.217, −2.233, −2.218), which is a
+  good consistency check of the liquid branch.
+- The liquid **supercools** down to T\* ≈ 1.2–1.4. Between 2.7 and about 1.4 the liquid and crystal branches coexist at the
+  same T, and that is the **hysteresis loop (extra 5)**.
+- **Chain crystallised at T\* = 1.0** (U drifted −6.15 → −6.6 during equilibration), and T\* = 0.5 is a crystal with
+  U = −7.601 (vs −7.887 for heating, so it is a defective or strained crystal).
+- **Quench T\* = 1.0 crystallised during production** (U error 0.08), so it is not an equilibrium average.
+- **Quench T\* = 0.5 and 0.75** are stuck in a disordered, partially ordered state (U ≈ −7.15 and −6.71, between
+  liquid and crystal). This is consistent with a glass or polycrystal: a deep quench freezes in disorder.
+
+**Surprise: Φ misses crystals that are not aligned with the box.** Chain T\* = 0.5 has a crystal-like U but
+Φ = 0.012, which is *below* the liquid level. Check with an independent, rotation-invariant measure on the final
+configurations (numpy script in the session scratchpad: global Steinhardt Q6 over first-shell neighbours r < 1.47, and
+the largest S(k)/N over all box vectors with |n_i| ≤ 12):
+
+| run | Q6 | max S(k)/N | at n |
+|---|---|---|---|
+| heat T1.00 (fcc) | 0.444 | 0.828 | (−5, 5, −5) = box-aligned (111) |
+| heat T2.70 | 0.297 | 0.549 | (−5, 5, −5) |
+| heat T3.00 (liquid) | 0.028 | 0.029 | random |
+| melt T6.00 | 0.025 | 0.032 | random |
+| chain T1.00 | 0.359 | 0.716 | (−1, 5, 7) |
+| chain T0.50 | 0.386 | **0.874** | **(−1, 5, 7)** |
+| quench T1.00 | 0.371 | 0.683 | (−5, 1, 7) |
+| quench T0.75 | 0.191 | 0.286 | (−6, −5, −4) |
+| quench T0.50 | 0.288 | 0.268 | (−8, −2, −3) |
+
+What this shows:
+- n² = 1 + 25 + 49 = **75 = 3·5²**, exactly the |G₁₁₁| shell. The chain crystal is therefore a **good fcc crystal, rotated**:
+  its (111) planes are not along the box diagonals. The periodic box only allows orientations whose reciprocal vectors
+  lie on the box grid, and (1,5,7) is one of them.
+- Φ, as defined (the 4 box-aligned G₁₁₁), is by construction blind to it. This is not a bug, but it is a limitation to
+  explain in the report.
+- Q6 of an ideal fcc crystal is 0.575, and thermal motion lowers it.
+- The quench T\* = 0.5 and 0.75 runs have intermediate Q6 and no strong Bragg peak, which means a polycrystal or glass.
+
+**Consequence for the analysis:** use an orientation-independent order measure for the cooling branch. The options are:
+- (a) the largest S(k)/N on the n² = 75 shell (or over all k);
+- (b) Q6.
+
+Both can be computed from `newconf.data` (final configuration only). For a time series we would need either a new
+output in the Fortran code, which means rerunning the cooling runs, or the S(k) shell n² = 75 from `sk-mc_*.dat`,
+which is averaged over the 28 vectors of the shell. **Decision pending with the user.**
+
+### 5.7 Step 7a: orientation-independent order (decision: analysis only, no Fortran change, no reruns)
+
+**Decision (user, 2026-12-01): option 1.** Measure order from the final configuration of each run in Python. The
+Fortran Φ stays as it is: it is still correct and has a time series for the heating branch. The cooling branch is
+classified with the new measures.
+
+**New files:**
+- `simulation/analysis/order.py`: reader for `newconf.data`; `phi_box` (the Fortran Φ recomputed); `phi_max`; `q6`.
+  Running `python analysis/order.py` writes `analysis/order_final.csv` (63 runs).
+  - **φ_max** = max over the 28 vectors of the n² = 75 shell of |ρ(k)|/N. That shell has the length of |G₁₁₁|, and it
+    contains the 4 aligned (5,5,5)-type vectors and the 24 (1,5,7)-type vectors. Same units as Φ.
+  - **Q6** = global Steinhardt order, with neighbours at r\* < 1.40.
+- `simulation/checks/check_order.py`: 23 checks, all pass.
+
+**Why r_c = 1.40 for Q6:** the first minimum of g(r) in our runs goes from 1.317 (crystal at T\* = 0.5) to 1.43 (liquid).
+I used one fixed value for every run, so Q6 values are comparable. It stays below the crystal's 2nd shell at 1.538.
+
+**Key check, a perfect fcc crystal rotated inside the box.**
+- It exists: B = rows (1,5,7), (1,−5,7), (7,−5,−1). All three have |n|² = 75 and pairwise dot ±25 (cos = 1/3, the
+  angle between (111) directions), and |det B| = 500 sites.
+- The real-space sites are x = L·B⁻¹·m.
+- Result: Φ = 0.000 (blind), φ_max = 1.000, Q6 = 0.5745 (the same as the aligned crystal and the literature, 0.57452).
+- So a perfect crystal really can sit rotated in a periodic box of this size, which is exactly what the chain produced.
+
+**Other checks:**
+- Perfect fcc gives Φ = φ_max = 1, Q6 = 0.57452, and 12 neighbours.
+- Q6 is unchanged by random rotations.
+- Random positions give φ_max = 0.087 (theory ≈ 0.08) and Q6 = 0.02.
+- Python `phi_box(newconf)` = the Fortran last Φ to 1e-6 (4 runs), so the reader and the conventions are right.
+
+**Results (final configurations):**
+
+| state | Q6 | φ_max | examples |
+|---|---|---|---|
+| aligned crystal | 0.33–0.54 | 0.68–0.96 at (5,5,5)-type | heat T\* ≤ 2.7 |
+| rotated crystal | 0.39–0.42 | 0.83–0.94 at (1,5,7)-type | chain T\* = 1.0 and 0.5, quench T\* = 1.0 |
+| liquid | 0.02–0.07 | 0.10–0.19 | heat T\* ≥ 2.9, all quench ≥ 1.25, chain ≥ 1.4 |
+| locally ordered, no single crystal | 0.20–0.32 | 0.14–0.30 | quench T\* = 0.5 and 0.75 (polycrystal or glass) |
+| crystallising | 0.19 | 0.36 | chain T\* = 1.2 (a nucleus already growing) |
+
+- The **liquid φ_max (≈ 0.13) is above the ideal-gas noise (0.087)**. That is expected: |k| = 7.08 is close to the main
+  peak of the liquid S(k), and |ρ(k)|² ∝ S(k). **Checked:** liquid T\* = 3 has S(7.077) = 2.42 (`sk-mc_T3.00.dat`,
+  n² = 75 shell), which predicts φ_max ≈ 0.087·√2.42 = 0.135, as measured. So the threshold for "crystal" should be φ_max > 0.3 or Q6 > 0.15, not the ideal-gas level.
+- **Quench T\* = 0.5:** Q6 = 0.32 (atoms have crystal-like local environments) but φ_max = 0.14 (no box-wide Bragg peak).
+  That is a polycrystal or glass: local order without long-range coherence. Good report material for "deep quench vs
+  slow cooling": the slow chain gives a single crystal, the instant quench does not.
+- **Heat T\* = 2.6** has lower Q6 and φ_max (0.29, 0.68) than 2.5 and 2.7, and its U error is 4× larger than its
+  neighbours'. Possibly a partial melt that recrystallised. Look at its time series in the notebook.
+
+### 5.8 Step 7b: stationarity, block errors, Δ, first notebook (`report/plots_project.ipynb`)
+
+**New file `simulation/analysis/stats.py`** (self-test: `python analysis/stats.py`):
+- `block_error`, `block_curve`.
+- `drift_test`: splits the production U trace into 4 quarters. z = (spread of the quarter means) / (error of one quarter
+  mean, from 20 blocks inside each quarter). A run is **not stationary if z > 6**.
+- Checks:
+  - an AR(1) process with a known exact error: block plateau 0.0153 vs exact 0.0158 (the naive estimate is 0.0036);
+  - a step of 10 quarter-errors gives z = 12.5.
+- **Lesson learned:** my first threshold (z > 5, 10 blocks, "P ≈ 3e-3 from normal theory") failed its own test. The
+  quarter error from 10 blocks is itself noisy, which fattens the tail. The false-alarm rate was therefore **measured**
+  on 4000 stationary series instead: P(z > 6) = 2.5e-4 with 20 blocks.
+
+**Non-stationary runs (z > 6):** these averages are not equilibrium values. They are plotted as open markers.
+
+| run | z | what happens |
+|---|---|---|
+| heat 2.80 | 89 | melts at about sweep 19,000, inside production |
+| quench 1.00 | 110 | crystallises (rotated) |
+| quench 0.50 | 41 | disordered solid, ageing |
+| quench 0.75 | 22 | disordered solid, ageing |
+| quench 1.25 | 13 | supercooled liquid, U slowly decreasing |
+| chain 12_1.20 | 25 | crystallising |
+| chain 13_1.00 | 31 | crystallising |
+| chain 10_1.60 | 7.8 | U drops in the last quarter; still liquid at the end (Q6 = 0.05) |
+
+- Several stationary liquid runs sit at z ≈ 4–5, more often than chance would give. That points to slow fluctuations
+  (the same correlation tail as below), so their errors carry about 25 % uncertainty.
+- **Heat 2.60 (z = 5.2):** its trace shows a bump in U at sweeps 17,000–22,000 with Φ dropping to about 0.62, then
+  recovering. That is a partial melt that **recrystallised**, which explains its lower order and larger error. Good
+  example of a metastable crystal near its stability limit.
+
+**Melting traces (figure `melting_traces.pdf`):**
+- T\* = 2.9 melts at about sweep 7,000 of equilibration, so its production is clean liquid.
+- T\* = 2.8 melts at about sweep 19,000, inside production.
+- In both cases melting takes about 1000–2000 sweeps once it starts: a waiting time for a liquid nucleus, then fast
+  growth. **The superheating limit in this box and run length is T\* ≈ 2.75 ± 0.05.**
+
+**Block errors (figure `block_errors.pdf`, question "is the production long enough?"):**
+- T\* = 1 levels off at blocks of about 64 sweeps. For T\* = 2, 3, 4 the curve keeps rising up to about 10³ sweeps,
+  because the U autocorrelation has a long, weak tail (ACF ≈ 0.04–0.14 at 100 sweeps).
+- A Sokal-window τ_int (about 10–37 sweeps) therefore **underestimates** the error.
+- The Fortran error (10 blocks × 4000 sweeps) is longer than the tail, so it is the correct value to quote. It is
+  uncertain by about ±25 % because there are only 10 blocks.
+
+| T\* | naive err U | block 512 | Fortran err U | τ_eff (sweeps) |
+|---|---|---|---|---|
+| 1 | 0.00026 | 0.00114 | 0.00106 | 8 |
+| 2 | 0.00050 | 0.00325 | 0.00387 | 30 |
+| 3 | 0.00074 | 0.00513 | 0.00657 | 39 |
+| 4 | 0.00093 | 0.00636 | 0.00702 | 28 |
+
+So 4×10⁴ sweeps / (2τ) ≈ 500–2500 independent samples: **the production length is adequate**.
+- The relative error on U is below 0.3 %.
+- The P errors follow the same τ.
+
+**Δ (figure `delta.pdf`, Question 3):**
+- Δ starts at 0.1 and reaches its final value within about 500 sweeps (the first adjustment is at sweep 100). It then
+  only fluctuates by ±1 % until the end of equilibration, after which it is frozen.
+- Final Δ\*: about 0.09 (T\* = 0.5) → 0.17 (T\* = 2.7) in the crystal, and about 0.16–0.17 in the liquid at T\* ≥ 2.9.
+- **At the same T, the crystal needs a larger Δ than the liquid.** For example, at T\* = 2.0: crystal 0.155, liquid 0.139.
+  Atoms in the crystal sit in regular cages with more free space around each site, whereas the dense liquid has
+  irregular close contacts. This is the reverse of what I said in 5.5 (the T\* = 6 liquid has a large Δ because of its
+  high T, not because it is a liquid).
+- Production acceptance ranges from 0.472 to 0.514.
+
+**Results for the assignment (heating runs; real units: ε = 1.654e-21 J = 0.9961 kJ/mol, P unit 41.898 MPa):**
+
+| T\* | T (K) | U\*/N | U (kJ/mol) | P\* | P (MPa) | state |
+|---|---|---|---|---|---|---|
+| 1 | 119.8 | −7.2255(11) | −7.197 | 9.483(6) | 397.3(2) | crystal |
+| 2 | 239.6 | −5.943(4) | −5.919 | 17.61(2) | 738(1) | crystal (superheated? see literature) |
+| 3 | 359.4 | −3.364(7) | −3.351 | 32.64(4) | 1368(1.5) | liquid |
+| 4 | 479.2 | −2.217(7) | −2.208 | 39.74(4) | 1665(1.6) | liquid |
+
+**Notebook `report/plots_project.ipynb`** (run from `PROJECT/report`; figures go to `report/figures/*.pdf`):
+- §1: hysteresis, 4 panels (U, P, φ_max, Q6 vs T for the three branches);
+- §1b: melting traces;
+- §2: block errors;
+- §3: Δ;
+- §4: the assignment table.
+
+It was tested by executing all cells in order; there is no nbconvert on this PC.
+
+**Open point:** the heat T\* = 0.5 energy, −7.887, lies *below* the harmonic estimate −8.599 + 0.75 = −7.849. Check
+whether the effective slope dU/dT (≈ 1.32 between 0.5 and 1.0) is consistent with a T-dependent lattice energy or the
+harmonic picture; do this in the notebook.
+
 ---
 
 ## 6. Performance (measured)
@@ -340,9 +538,9 @@ crystalline above melting, which is what extra 5's hysteresis loop shows.
 | 3 | code | equilibration log (replaces the separate pilot: every run now records its own equilibration) | ✅ |
 | 4 | code | restart from a saved configuration (`istart`) | ✅ |
 | 5 | driver | `run_all.py` + full rehearsal | ✅ |
-| 6 | production | **overnight `python run_all.py`**: heat (24 T), melt, quench (24 T), chain (14 T) | **next (tonight)** |
-| 7 | checks | equilibration and run length from the real runs (traces, block-error plateau), Δ (Q3) | todo |
-| 8 | analysis | `plots_project.ipynb`: T\* = 1–4 g(r), S(k), U, P; Φ(T) and hysteresis; Debye–Waller fit; real units (Q2); S(k) direct vs FT of g(r) | todo |
+| 6 | production | overnight `python run_all.py`: heat (24 T), melt, quench (24 T), chain (14 T). Finished OK in 4 h 41 min (see 5.6) | ✅ |
+| 7 | checks | first look (5.6), orientation-independent order (5.7), stationarity, block errors and Δ (5.8) | ✅ |
+| 8 | analysis | `plots_project.ipynb`: T\* = 1–4 g(r), S(k), U, P; Φ(T) and hysteresis; Debye–Waller fit; real units (Q2); S(k) direct vs FT of g(r) | **in progress**: done §1 hysteresis, §1b melting traces, §2 block errors, §3 Δ, §4 table with real units. Next: g(r), S(k) at T* = 1–4 (Q4), Debye–Waller (extra 3), harmonic check of U(T) |
 | 9 | report | LaTeX, Questions 1–4 | todo |
 
 ### Tonight: how to launch
