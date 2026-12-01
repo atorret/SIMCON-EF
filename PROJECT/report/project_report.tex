@@ -1,0 +1,1322 @@
+\documentclass[a4paper,11pt]{article}
+
+% --- ENCODING & LANGUAGE ---
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+% --- GEOMETRY ---
+\usepackage[margin=2.5cm]{geometry}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.7em}
+
+% --- GRAPHICS, MATH, TABLES ---
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath, amssymb}
+\usepackage{siunitx}
+\sisetup{separate-uncertainty=false}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black,
+            pdftitle={Project: Monte Carlo simulation of solid Ar}}
+\usepackage[capitalise]{cleveref}
+
+% --- HEADER (same as the practices) ---
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\includegraphics[height=1cm]{images/upc.png}}
+\rhead{\includegraphics[height=1cm]{images/ef.png}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{40pt}
+
+% --- BOXES ---
+% "In plain words": intuition for readers new to the topic
+\newtcolorbox{plain}[1][In plain words]{breakable, colback=blue!3, colframe=blue!45!black,
+  fonttitle=\bfseries, title=#1, left=2mm, right=2mm, top=1mm, bottom=1mm}
+% Answer to one of the questions of the assignment
+\newtcolorbox{answer}[1]{breakable, colback=green!4, colframe=green!40!black,
+  fonttitle=\bfseries, title=Answer to Question #1, left=2mm, right=2mm, top=1mm, bottom=1mm}
+% Key result / take-home message
+\newtcolorbox{keyres}[1][Key result]{breakable, colback=orange!5, colframe=orange!60!black,
+  fonttitle=\bfseries, title=#1, left=2mm, right=2mm, top=1mm, bottom=1mm}
+
+% --- CODE STYLE (as in the practices) ---
+\definecolor{codebg}{rgb}{0.96,0.96,0.96}
+\definecolor{codekw}{rgb}{0.10,0.20,0.85}
+\definecolor{codestr}{rgb}{0.75,0.10,0.10}
+\definecolor{codecom}{rgb}{0.10,0.55,0.10}
+\definecolor{termbg}{rgb}{0.15,0.15,0.15}
+\lstdefinestyle{fortran}{
+  language={[95]Fortran}, backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\scriptsize, keywordstyle=\color{codekw},
+  commentstyle=\color{codecom}, stringstyle=\color{codestr},
+  morekeywords={real,integer,logical,character,allocatable,parameter,intent,kind,anint,floor,inquire,cycle},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=10pt,
+  frame=lines, rulecolor=\color{gray!40}, breaklines=true, showstringspaces=false, tabsize=4,
+  xleftmargin=1.5em, framexleftmargin=0.5em}
+\lstdefinestyle{python}{style=fortran, language=Python, morekeywords={True,False,None}}
+\lstdefinestyle{terminal}{backgroundcolor=\color{termbg}, basicstyle=\ttfamily\scriptsize\color{white},
+  frame=lines, rulecolor=\color{black}, numbers=none, breaklines=true, showstringspaces=false}
+
+\newcommand{\Ts}{{T^*}}
+\newcommand{\rs}{{\rho^*}}
+\newcommand{\avg}[1]{\langle #1\rangle}
+
+\begin{document}
+
+% ================= COVER =================
+\pagenumbering{gobble}
+\thispagestyle{empty}
+\begin{center}
+\vspace*{2.5cm}
+\includegraphics[width=3.5cm]{images/upc.png}\\[2.5cm]
+{\large\textbf{Physics Engineering}}\\[0.4cm]
+{\Large\textbf{Computer Simulation of Condensed Matter}}
+\vspace{2.5cm}
+\hrule
+\vspace{6mm}
+{\huge\bfseries Project: Monte Carlo Simulation of Solid Argon\par}
+\vspace{3mm}
+{\large Structure and thermodynamics of a Lennard-Jones crystal on heating,\\ and what happens on the way back\par}
+\vspace{6mm}
+\hrule
+\vspace{8mm}
+{\large\textbf{Víctor Sender, Leo Vidal}}\\[2mm]
+{\large\textbf{December 2026}}
+\end{center}
+
+\newpage
+\pagenumbering{roman}
+\setcounter{page}{1}
+\tableofcontents
+
+% ================= SUMMARY =================
+\newpage
+\section*{Summary: what we did, what we found, and where to find it}
+\addcontentsline{toc}{section}{Summary}
+
+\begin{plain}[The project in one paragraph]
+We wrote a Monte Carlo (MC) program that simulates \num{500} argon atoms in a box, at fixed number of
+atoms $N$, volume $V$ and temperature $T$. The atoms interact through the Lennard-Jones (LJ) potential.
+We start from a perfect face-centred cubic (fcc) crystal at a high density ($\rs=1.1$, i.e.\ argon
+squeezed to \SI{1.85}{\gram\per\cubic\centi\metre}) and we heat it: $\Ts = 1, 2, 3, 4$
+(\SIlist{120;240;359;479}{\kelvin}). At $\Ts=1$ and $2$ the atoms vibrate around their lattice sites
+(a crystal); at $\Ts=3$ and $4$ the crystal has melted (a liquid). We measure the energy, the pressure
+and two structural functions, $g(r)$ and $S(k)$, that show the transition very clearly. On top of what
+the assignment asks, we (i) built an order parameter that says ``crystal or liquid'' with one number,
+(ii) heated \emph{and cooled} the system on a fine temperature grid, which shows that the crystal
+survives above its melting point and the liquid survives below its freezing point (hysteresis), and
+(iii) checked the size of the atomic vibrations measured from the Bragg peaks against an exact harmonic
+theory of the crystal, with no free parameter, finding agreement to \SI{0.6}{\percent}.
+\end{plain}
+
+\textbf{Where each part of the assignment is answered:}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{6.2cm}X}
+\toprule
+Part of the assignment & Where \\
+\midrule
+1. MC code for $(N,V,T)$, LJ, $N=500$ & \cref{sec:code} and \hyperref[app:code]{Appendix B} \\
+2. fcc initial configuration & \cref{sec:fcc} \\
+3. $\Ts=1$: $U^*$, $P^*$, $g(r)$, $S(k)$ & \cref{sec:results} \\
+4. $\Ts=2,3,4$ and comparison & \cref{sec:results} \\
+Q1 Metropolis algorithm and hypotheses & \cref{sec:metropolis}, answer box on p.~\pageref{ans:q1} \\
+Q2 Reduced and real units & \cref{sec:units}, answer box on p.~\pageref{ans:q2} \\
+Q3 How $\Delta$ was fixed & \cref{sec:delta}, answer box on p.~\pageref{ans:q3} \\
+Q4 Changes of $g(r)$ and $S(k)$ on heating & \cref{sec:gr,sec:sk}, answer box on p.~\pageref{ans:q4} \\
+Extra 1: order parameter & \cref{sec:order} \\
+Extra 5: heating vs cooling, hysteresis & \cref{sec:hysteresis} \\
+Extra 3: Debye--Waller and harmonic checks & \cref{sec:dw} \\
+What could be improved & \cref{sec:discussion} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\phantomsection\label{sum:table}\textbf{Main numbers} (heating runs, started from the fcc lattice; errors are statistical, see
+\cref{sec:errors}):
+
+\begin{center}
+\begin{tabular}{ccccccc}
+\toprule
+$\Ts$ & $T$ (K) & $U^*/N$ & $U/N$ (\si{\kilo\joule\per\mole}) & $P^*$ & $P$ (\si{\mega\pascal}) & state \\
+\midrule
+1 & 119.8 & \num{-7.2255(11)} & \num{-7.197(1)} & \num{9.483(6)}  & \num{397.3(2)}   & crystal \\
+2 & 239.6 & \num{-5.943(4)}   & \num{-5.919(4)} & \num{17.61(2)}  & \num{738.0(9)}   & crystal \\
+3 & 359.4 & \num{-3.364(7)}   & \num{-3.351(7)} & \num{32.64(4)}  & \num{1367.7(15)} & liquid \\
+4 & 479.2 & \num{-2.217(7)}   & \num{-2.208(7)} & \num{39.74(4)}  & \num{1665.0(16)} & liquid \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+% =====================================================================
+
+\subsection{What is being simulated, and what should we expect?}
+
+Argon is a noble gas: its atoms are closed-shell spheres that attract each other weakly (van der Waals
+attraction) and repel each other strongly when their electron clouds overlap. This is described very
+well by the Lennard-Jones (LJ) pair potential, which is why argon is the ``hydrogen atom'' of
+condensed-matter simulation. At low temperature, or when it is compressed, argon crystallises in the
+\emph{face-centred cubic} (fcc) structure: each atom has 12 nearest neighbours, the densest possible
+packing of equal spheres.
+
+In this project the density is fixed at $\rs = 1.1$ (\cref{sec:units}): argon is squeezed to
+\SI{1.85}{\gram\per\cubic\centi\metre}, about \SI{15}{\percent} denser than the LJ crystal at zero pressure.
+We then raise the temperature. What should happen?
+\begin{itemize}
+  \item At low $T$ the atoms stay close to their lattice sites and vibrate around them. The energy grows
+        roughly linearly with $T$ (equipartition), and the structure is that of a crystal: sharp peaks
+        in $g(r)$ at the lattice distances and \emph{Bragg peaks} in $S(k)$.
+  \item As $T$ grows the vibrations become larger. At some point the crystal can no longer hold its shape
+        and melts: the long-range order disappears, the energy jumps (latent heat), and $g(r)$, $S(k)$ take
+        the smooth shape typical of a liquid.
+  \item According to accurate free-energy calculations for the LJ model \cite{mcneil}
+        (\cref{sec:hysteresis}), at $\rs=1.1$ the crystal is the stable phase below $\Ts\approx1.79$, the
+        liquid above $\Ts\approx2.47$, and in between the two phases coexist. So $\Ts=1$ is a crystal,
+        $\Ts=3$ and $4$ are liquids, and $\Ts=2$ is the delicate case.
+\end{itemize}
+
+\subsection{What a Monte Carlo simulation does, in plain words}
+
+\begin{plain}
+A thermometer does not tell you what each atom is doing; it tells you an \emph{average} over the
+astronomically many configurations the atoms visit. Statistical mechanics says that, at temperature
+$T$, a configuration with potential energy $U$ is visited with probability proportional to the
+Boltzmann factor $e^{-U/k_BT}$. A Monte Carlo simulation does not follow the atoms in time (that is what
+Molecular Dynamics does). Instead, it generates a long sequence of configurations in which each one
+appears with exactly the Boltzmann probability. Then any equilibrium property is simply the average of
+that property over the sequence. The trick that makes this possible, the Metropolis algorithm, is
+explained in \cref{sec:metropolis}: move one atom a little, and keep the move with a probability that
+depends only on the energy change.
+\end{plain}
+
+\subsection{Tasks, questions and our extras}
+
+The assignment asks for an $(N,V,T)$ MC code with $N=500$ LJ atoms, an fcc initial configuration,
+simulations at $\Ts=1,2,3,4$ and $\rs=1.1$, and the calculation of $U^*$, $P^*$, $g(r)$ and $S(k)$. It
+then asks four questions (Metropolis algorithm, reduced units, the step $\Delta$, and the changes of
+$g(r)$ and $S(k)$ on heating). We added three extras that build on the same simulations:
+
+\begin{enumerate}
+  \item[\textbf{E1}] \textbf{Order parameter}: one number that is $\approx1$ for the crystal and $\approx0$ for
+        the liquid, measured from the Bragg peaks (\cref{sec:order}).
+  \item[\textbf{E5}] \textbf{Heating and cooling scans}: 24 temperatures on the way up (from the crystal) and
+        on the way down (from a liquid), to locate melting and to see superheating, supercooling and
+        hysteresis (\cref{sec:hysteresis}).
+  \item[\textbf{E3}] \textbf{Debye--Waller check}: the decay of the Bragg peaks with temperature measures the
+        mean-square vibration of the atoms, which we compare with a direct measurement and with the exact
+        harmonic theory of our crystal (\cref{sec:dw}).
+\end{enumerate}
+
+\subsection{Glossary}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{>{\bfseries}p{3.3cm}X}
+\toprule
+Sweep & $N=500$ trial moves, i.e.\ on average one attempt per atom. The natural ``time'' unit of MC. \\
+Equilibration & The first part of a run, which is discarded: the system forgets its starting
+configuration. \\
+Production & The part of the run used for averages. \\
+$g(r)$ & Radial distribution function: how much more likely it is (compared with an ideal gas) to find
+another atom at distance $r$ from a given atom. \\
+$S(k)$ & Structure factor: the Fourier-space version of the structure, what an X-ray or neutron
+diffraction experiment measures. \\
+Bragg peak & A huge, sharp peak of $S(k)$ at a reciprocal-lattice vector $\mathbf G$ of a crystal. It
+exists because all atoms scatter in phase. \\
+Order parameter & A number that distinguishes two phases (here $\approx1$ crystal, $\approx0$ liquid). \\
+Superheating & A crystal that stays crystalline above the temperature where the liquid is already
+stable. The opposite is \emph{supercooling} of a liquid. \\
+Hysteresis & The state reached depends on the history (heating or cooling), not only on $T$. \\
+Debye--Waller factor & The factor $e^{-G^2\avg{u^2}/3}$ by which thermal vibrations reduce the Bragg
+peaks. \\
+Lindemann ratio & Root-mean-square vibration amplitude divided by the nearest-neighbour distance. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{The model, reduced units and real units (Question 2)}
+\label{sec:units}
+% =====================================================================
+
+\subsection{The Lennard-Jones potential}
+
+Two argon atoms at distance $r$ interact with
+\begin{equation}
+  u(r) = 4\varepsilon\left[\left(\frac{\sigma}{r}\right)^{12}-\left(\frac{\sigma}{r}\right)^{6}\right],
+  \label{eq:lj}
+\end{equation}
+with $\varepsilon/k_B=\SI{119.8}{\kelvin}$ and $\sigma=\SI{3.405}{\angstrom}$ for argon (mass
+\SI{39.948}{\atomicmassunit}). The $r^{-12}$ term is the repulsion between overlapping electron clouds
+(steep: doubling it moves the wall only slightly) and the $r^{-6}$ term is the van der Waals attraction.
+$u(r)$ vanishes at $r=\sigma$ and has its minimum, of depth $-\varepsilon$, at $r=2^{1/6}\sigma\approx1.12\sigma$.
+So $\sigma$ is the ``size'' of the atom and $\varepsilon$ is the strength of the bond.
+
+The total potential energy is the sum over all pairs. As in Practice 3, the sum is cut at
+$r_c=\min(5\sigma, L/2)$, where $L$ is the box length, and periodic boundary conditions with the
+minimum-image convention are used. In our box $L=7.6888\sigma$, so $r_c=3.8444\sigma$. The interactions
+beyond $r_c$ are added analytically assuming $g(r)=1$ there (the \emph{tail corrections}):
+\begin{equation}
+  \frac{U_{\text{tail}}}{N} = \frac{8\pi\rho}{3}\left[\frac{1}{3r_c^9}-\frac{1}{r_c^3}\right] = -0.162,
+  \qquad
+  P_{\text{tail}} = \frac{16\pi\rho^2}{3}\left[\frac{2}{3r_c^9}-\frac{1}{r_c^3}\right] = -0.357
+  \label{eq:tail}
+\end{equation}
+(in reduced units). In a crystal $g(r)$ is not 1 beyond $r_c$: it still has peaks. Comparing with an exact
+lattice sum (\cref{sec:fcc}) shows that this approximation costs only $0.009\varepsilon$ per atom in the
+perfect crystal.
+
+\subsection{Reduced units}
+
+Instead of SI units, the simulation measures every quantity in units built from $\sigma$, $\varepsilon$
+and $k_B$. These are the \emph{reduced units}, marked with a star:
+\begin{equation}
+  r^*=\frac{r}{\sigma},\qquad
+  \Ts=\frac{k_BT}{\varepsilon},\qquad
+  \rs=\frac{N}{V}\sigma^3,\qquad
+  U^*=\frac{U}{\varepsilon},\qquad
+  P^*=\frac{P\sigma^3}{\varepsilon},\qquad
+  k^*=k\sigma .
+  \label{eq:reduced}
+\end{equation}
+\begin{plain}[Why reduced units?]
+(1) In these units the LJ potential becomes $u^*=4(r^{*-12}-r^{*-6})$, with no parameters left: the
+simulation of ``LJ at $\Ts=1$, $\rs=1.1$'' is valid for \emph{any} substance described by an LJ potential
+(argon, krypton, methane\ldots). One only needs that substance's $\sigma$ and $\varepsilon$ to translate the
+result (the \emph{law of corresponding states}). (2) All numbers are of order 1, which avoids
+round-off problems and makes mistakes easy to spot. We drop the stars when there is no ambiguity.
+\end{plain}
+
+\subsection{Translation to real units}
+
+The conversion factors for argon follow from \cref{eq:reduced} with $k_B=\SI{1.380649e-23}{\joule\per\kelvin}$
+and $N_A=\SI{6.02214076e23}{\per\mole}$:
+\begin{align}
+  \varepsilon &= 119.8\,k_B = \SI{1.6540e-21}{\joule} = \SI{10.32}{\milli\electronvolt}
+                = \SI{0.9961}{\kilo\joule\per\mole}, \\
+  \frac{\varepsilon}{\sigma^3} &= \frac{\SI{1.6540e-21}{\joule}}{(\SI{3.405e-10}{\metre})^3}
+                = \SI{4.1898e7}{\pascal} = \SI{41.898}{\mega\pascal}, \\
+  \rs = 1.1 &\;\Rightarrow\; n = \frac{1.1}{\sigma^3} = \SI{2.786e28}{\per\cubic\metre}
+                \;\Rightarrow\; \rho_m = n\,m_{\text{Ar}} = \SI{1848}{\kilo\gram\per\cubic\metre}.
+\end{align}
+
+\begin{answer}{2}
+\label{ans:q2}
+\textbf{Definitions}: $\Ts=k_BT/\varepsilon$, $\rs=\rho\sigma^3$, $U^*=U/\varepsilon$,
+$P^*=P\sigma^3/\varepsilon$ (and $r^*=r/\sigma$), with $\sigma=\SI{3.405}{\angstrom}$ and
+$\varepsilon/k_B=\SI{119.8}{\kelvin}$ for argon.
+
+\textbf{Translation}:
+\begin{itemize}
+  \item $T = \Ts\times\SI{119.8}{\kelvin}$: $\Ts=1,2,3,4$ are \SIlist{119.8;239.6;359.4;479.2}{\kelvin}.
+  \item $\rs=1.1$ is a number density of \SI{2.786e28}{atoms\per\cubic\metre}, a mass density of
+        \SI{1848}{\kilo\gram\per\cubic\metre} (\SI{1.85}{\gram\per\cubic\centi\metre}). The LJ crystal at zero
+        pressure has $\rs\approx0.957$ (\SI{1608}{\kilo\gram\per\cubic\metre}) \cite{mcneil}, so our system is
+        compressed by about \SI{15}{\percent}.
+  \item $U = U^*\varepsilon$: per atom, $U^*=-7.2255$ at $\Ts=1$ is \SI{-1.1951e-20}{\joule} =
+        \SI{-74.6}{\milli\electronvolt}; per mole, multiply by \SI{0.9961}{\kilo\joule\per\mole}
+        (\SI{-7.197}{\kilo\joule\per\mole}).
+  \item $P = P^*\times\SI{41.898}{\mega\pascal}$: $P^*=9.48$ to $39.7$ are \SIrange{397}{1665}{\mega\pascal},
+        i.e.\ \SIrange{0.4}{1.7}{\giga\pascal} (4 to 17 thousand atmospheres).
+\end{itemize}
+All results are in the summary table (p.~\pageref{sum:table}) and in \cref{tab:UP}. The high pressures confirm that
+$\rs=1.1$ is a strongly compressed state: this is why the crystal is stable up to $\Ts\approx1.8$
+(\SI{215}{\kelvin}), far above the melting point of argon at atmospheric pressure (\SI{84}{\kelvin}).
+\end{answer}
+
+% =====================================================================
+\section{The Metropolis Monte Carlo method (Question 1)}
+\label{sec:metropolis}
+% =====================================================================
+
+\subsection{The problem: averages in a 1500-dimensional space}
+
+In the canonical $(N,V,T)$ ensemble, the equilibrium average of any property $A$ that depends on the
+positions $\mathbf r^N=(\mathbf r_1,\dots,\mathbf r_N)$ is
+\begin{equation}
+  \avg{A} = \frac{\int A(\mathbf r^N)\,e^{-\beta U(\mathbf r^N)}\,d\mathbf r^N}
+                 {\int e^{-\beta U(\mathbf r^N)}\,d\mathbf r^N},
+  \qquad \beta=\frac{1}{k_BT}.
+  \label{eq:canonical}
+\end{equation}
+(The momenta have been integrated out: in classical mechanics they contribute a Gaussian factor that is
+the same for every configuration. They give the ideal-gas term $\rho k_BT$ of the pressure and $\tfrac32k_BT$
+of kinetic energy per atom, and play no other role.)
+
+For $N=500$ the integral is over $3N=1500$ dimensions. A grid with only 10 points per dimension would
+need $10^{1500}$ evaluations. Choosing points uniformly at random fails too: in a dense system almost
+every random configuration has two overlapping atoms, $U$ is enormous and $e^{-\beta U}\approx0$, so all
+the information is in a tiny fraction of the space. The solution is \emph{importance sampling}: generate
+configurations with probability density
+\begin{equation}
+  \mathcal N(\mathbf r^N) = \frac{e^{-\beta U(\mathbf r^N)}}{Z},\qquad Z=\int e^{-\beta U}\,d\mathbf r^N,
+  \label{eq:boltzmann}
+\end{equation}
+and then $\avg{A}\approx\frac1M\sum_{i=1}^M A(\mathbf r^N_i)$ is a plain average over the $M$ generated
+configurations. The difficulty is that we cannot compute $Z$, so we cannot sample $\mathcal N$ directly.
+
+\subsection{Markov chains and detailed balance}
+
+Metropolis \emph{et al.}\ \cite{metropolis} solved this with a \emph{Markov chain}: a random walk in
+configuration space where the next configuration $n$ is generated from the current one $o$ with a
+transition probability $\pi(o\to n)$ that depends only on $o$. If the walk is run long enough, the
+fraction of time spent in each configuration tends to a stationary distribution. We want that
+distribution to be $\mathcal N$. A sufficient condition is \emph{detailed balance}: in equilibrium the
+flow from $o$ to $n$ equals the flow back,
+\begin{equation}
+  \mathcal N(o)\,\pi(o\to n) = \mathcal N(n)\,\pi(n\to o).
+  \label{eq:detailed}
+\end{equation}
+(Summing over $o$ shows that $\mathcal N$ is then unchanged by one step of the chain.) We split each step
+in two: \emph{propose} a trial configuration with probability $\alpha(o\to n)$ and \emph{accept} it with
+probability $\text{acc}(o\to n)$, so $\pi=\alpha\,\text{acc}$. If the proposal is symmetric,
+$\alpha(o\to n)=\alpha(n\to o)$, \cref{eq:detailed} becomes
+\begin{equation}
+  \frac{\text{acc}(o\to n)}{\text{acc}(n\to o)} = \frac{\mathcal N(n)}{\mathcal N(o)}
+  = e^{-\beta[U(n)-U(o)]}.
+  \label{eq:ratio}
+\end{equation}
+Only the energy difference appears: \textbf{$Z$ cancels}, which is the whole point. Metropolis chose
+\begin{equation}
+  \text{acc}(o\to n) = \min\left(1,\;e^{-\beta\Delta U}\right),\qquad \Delta U = U(n)-U(o),
+  \label{eq:metropolis}
+\end{equation}
+which satisfies \cref{eq:ratio} (check the two cases $\Delta U<0$ and $\Delta U>0$).
+
+\subsection{The algorithm as implemented}
+
+One \emph{trial move} of our code (subroutine \texttt{mcmove}) does:
+\begin{enumerate}
+  \item Pick an atom $i$ at random (each with probability $1/N$).
+  \item Compute its interaction energy with all the others, $U_i^{\text{old}}$ (subroutine \texttt{eneri};
+        only atom $i$'s terms change, so the move costs $\mathcal O(N)$, not $\mathcal O(N^2)$).
+  \item Displace it: $x_i\to x_i+\Delta(\xi_x-\tfrac12)$, same for $y$ and $z$, with $\xi$ uniform random
+        numbers in $[0,1)$. Each coordinate moves by at most $\pm\Delta/2$. Apply periodic boundary conditions.
+  \item Compute $U_i^{\text{new}}$ and $\Delta U=U_i^{\text{new}}-U_i^{\text{old}}$.
+  \item If $\Delta U\le0$ accept. Otherwise draw $\xi\in[0,1)$ and accept if $\xi<e^{-\Delta U/\Ts}$.
+  \item If rejected, put the atom back. \textbf{The old configuration counts again} in the averages.
+\end{enumerate}
+Every sweep ($N$ trial moves) we measure $U$, $P$ and the $g(r)$ histogram. Every 10 sweeps we measure
+$S(k)$ and the order parameter.
+
+\subsection{The hypotheses behind the method}
+
+\begin{enumerate}
+  \item \textbf{Classical canonical equilibrium.} The system is in thermal equilibrium with a heat bath at
+        temperature $T$, with fixed $N$ and $V$, and it obeys \emph{classical} statistical mechanics, so
+        configurations follow \cref{eq:boltzmann}. Quantum effects are measured by the de Boer parameter
+        $\Lambda^*=h/(\sigma\sqrt{m\varepsilon})$, which for argon is $0.19$. That is small enough for a
+        classical treatment at the temperatures studied here ($T\ge\SI{60}{\kelvin}$).
+  \item \textbf{Markov property.} The next configuration depends only on the current one, not on the history.
+  \item \textbf{Detailed balance} (\cref{eq:detailed}). It is sufficient, not necessary, for the Boltzmann
+        distribution to be stationary. It requires the proposal to be \textbf{symmetric}: picking the atom
+        uniformly and displacing it uniformly in a cube of side $\Delta$ centred on its position gives the
+        same probability for the reverse move. That only holds if \textbf{$\Delta$ does not change while we
+        sample}: if $\Delta$ were adapted to the acceptance during production, the proposal would depend on
+        the history and detailed balance would be broken. This is why $\Delta$ is only tuned during
+        equilibration (\cref{sec:delta}).
+  \item \textbf{Ergodicity.} Any configuration must be reachable from any other in a finite number of steps.
+        Then the stationary distribution is unique, and time averages along the chain equal ensemble
+        averages. Small single-atom moves are ergodic \emph{in principle}. In practice, a crystal and a
+        liquid at the same $T$ are separated by a free-energy barrier, and our chains do not cross it in
+        $10^4$ sweeps. This ``practical non-ergodicity'' is exactly what produces the hysteresis of
+        \cref{sec:hysteresis}, and it is the most important limitation of the method in this project.
+  \item \textbf{Equilibration and finite sampling.} The chain starts from an arbitrary configuration (the
+        perfect lattice), so the first part must be discarded. Consecutive configurations are strongly
+        correlated, so the error of an average is larger than $\sigma/\sqrt M$ (\cref{sec:errors}).
+\end{enumerate}
+
+\begin{answer}{1}
+\label{ans:q1}
+The Metropolis algorithm generates a Markov chain of configurations whose stationary distribution is the
+Boltzmann distribution $e^{-\beta U}/Z$. Each step: pick a random atom, displace it uniformly within
+$\pm\Delta/2$ per coordinate, compute the energy change $\Delta U$, and accept with probability
+$\min(1,e^{-\beta\Delta U})$; if rejected, the old configuration is counted again. Averages of any
+property along the chain (after equilibration) are canonical averages, and the partition function is
+never needed because only ratios $e^{-\beta\Delta U}$ appear.
+
+\textbf{Main hypotheses}: (i) classical canonical equilibrium; (ii) a Markov chain (no memory);
+(iii) \emph{detailed balance} $\mathcal N(o)\pi(o\to n)=\mathcal N(n)\pi(n\to o)$ with a
+\emph{symmetric} trial move, which requires $\Delta$ to stay fixed during sampling; (iv) \emph{ergodicity},
+every configuration reachable, so that the stationary distribution is unique; (v) the chain is long enough
+to forget the initial state and to beat the correlations between samples. Hypothesis (iv) is the delicate
+one in this project: near melting the system gets trapped in the crystal or in the liquid for the whole
+run.
+\end{answer}
+
+% =====================================================================
+\section{The code and the simulations}
+\label{sec:code}
+% =====================================================================
+
+\subsection{From the Practice 3 code to \texttt{mcsolid.f90}}
+
+The MC engine (\texttt{mcmove}, \texttt{eneri}, the energy, the virial pressure, the $g(r)$ histogram and the
+block statistics) is the code of Practice 3 (\texttt{mcnvt.f90}), unchanged and already validated against
+the Johnson--Zollweg--Gubbins equation of state \cite{jzg}. What we added (full listing in
+\hyperref[app:code]{Appendix B}):
+
+\begin{center}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.2cm}X}
+\toprule
+Change & Why \\
+\midrule
+\texttt{fcc\_lattice} & Initial configuration on the perfect fcc lattice (\cref{sec:fcc}), instead of reading a
+liquid configuration. \\
+\texttt{kvectors}, \texttt{sample\_sk} & Structure factor $S(k)$ computed directly from the positions, the Bragg
+peaks of the 8 lowest fcc families and the order parameter $\Phi$ (\cref{sec:skdef}). \\
+Equilibration log & $U$, $\Phi$, $\Delta$ and the acceptance every 10 sweeps \emph{during} equilibration, to see
+how the system relaxes, and when it melts. \\
+Restart (\texttt{istart}=1) & Start from a saved configuration, needed to cool a liquid (\cref{sec:hysteresis}). \\
+Start-up checks & The program stops with an error if the input is inconsistent ($N\neq4n^3$, $T\le0$,
+wrong box length in a restart file\ldots), instead of running with wrong values. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The energy and the pressure are computed as in Practice 3:
+\begin{equation}
+  \frac{U}{N} = \frac1N\sum_{i<j}u(r_{ij}) + \frac{U_{\text{tail}}}{N},
+  \qquad
+  P = \rho T + \frac{1}{3V}\sum_{i<j}\mathbf r_{ij}\cdot\mathbf F_{ij} + P_{\text{tail}},
+  \label{eq:UP}
+\end{equation}
+with $\mathbf r_{ij}\cdot\mathbf F_{ij}=24(2r_{ij}^{-12}-r_{ij}^{-6})$ (reduced units). The second term of $P$
+(the \emph{virial}) is what makes a dense system's pressure very different from the ideal gas value
+$\rho T$.
+
+\subsection{The fcc initial configuration}
+\label{sec:fcc}
+
+As suggested in the assignment, an fcc lattice is four interpenetrating simple-cubic lattices. A cubic
+cell of side $a$ contains four atoms, at
+\begin{equation}
+  \mathbf b_1=(0,0,0),\quad \mathbf b_2=\left(\tfrac12,\tfrac12,0\right)a,\quad
+  \mathbf b_3=\left(\tfrac12,0,\tfrac12\right)a,\quad \mathbf b_4=\left(0,\tfrac12,\tfrac12\right)a,
+\end{equation}
+and the crystal is made of $n\times n\times n$ such cells. Atom positions are
+$\mathbf r=a(i_x,i_y,i_z)+\mathbf b_m$ with $i_x,i_y,i_z=0,\dots,n-1$ and $m=1,\dots,4$. Therefore:
+\begin{itemize}
+  \item $N=4n^3$. With $N=500$, $n=5$. (The code stops if $N$ is not of this form.)
+  \item The density fixes the lattice constant: $\rho=4/a^3\Rightarrow a=(4/\rs)^{1/3}=1.53776$, and the box is
+        $L=na=7.68881$.
+  \item Nearest-neighbour distance $r_{nn}=a/\sqrt2=1.0874$, with 12 neighbours. Further shells at
+        $r_{nn}\sqrt m$: 1.538 (6 neighbours), 1.883 (24), 2.175 (12), 2.431 (24), 2.664 (8)\ldots
+\end{itemize}
+
+\textbf{Check.} The energy of the perfect lattice computed by the program (first line of the
+equilibration log) is $U^*/N=-8.599041$. An independent Python script that sums the LJ potential directly over
+the lattice, without the simulation code, gives $-8.436868$ for the truncated sum and $-8.599042$ after
+the tail correction, matching to $10^{-6}$. With the tabulated lattice sums of the fcc lattice
+($A_{12}=12.13188$, $A_6=14.45392$), the energy of the \emph{infinite} lattice is
+$U/N=2[A_{12}r_{nn}^{-12}-A_6r_{nn}^{-6}]=\tfrac12A_{12}\rs^4-A_6\rs^2=-8.6081$ (using $r_{nn}^3=\sqrt2/\rs$).
+The difference, $0.009$, is the
+error made by the tail correction, which assumes $g(r)=1$ beyond $r_c$.
+
+\subsection{Measuring structure: $g(r)$, $S(k)$, Bragg peaks and order parameters}
+\label{sec:skdef}
+
+\paragraph{Radial distribution function.} $g(r)$ is the histogram of pair distances, normalised by the
+same histogram for an ideal gas at the same density (200 bins of width $0.0192\sigma$ up to $L/2$). The
+number of neighbours within a distance $R$ is $n(R)=4\pi\rho\int_0^R r^2g(r)\,dr$.
+
+\paragraph{Structure factor, computed directly.} $S(k)$ can be obtained from $g(r)$ by a Fourier
+transform, but in a finite box this gives artefacts at small $k$. Instead we compute it directly from the
+\emph{collective density}
+\begin{equation}
+  \rho(\mathbf k) = \sum_{j=1}^N e^{i\mathbf k\cdot\mathbf r_j},
+  \qquad
+  S(\mathbf k) = \frac1N\avg{|\rho(\mathbf k)|^2}.
+  \label{eq:sk}
+\end{equation}
+In a periodic box only wave vectors compatible with the periodicity are meaningful:
+$\mathbf k=\frac{2\pi}{L}(n_x,n_y,n_z)$ with integer $n$. We use all of them with $k<20\sigma^{-1}$
+($28\,888$ vectors, half of $\mathbf k$-space since $S(-\mathbf k)=S(\mathbf k)$) and average them in shells of equal
+$n_x^2+n_y^2+n_z^2$. The exponentials are computed once per atom and per axis and then multiplied, which
+makes one evaluation about as fast as one sweep, so we do it every 10 sweeps.
+
+\paragraph{Bragg peaks.} For a perfect crystal all the phases $\mathbf G\cdot\mathbf r_j$ are multiples of
+$2\pi$ when $\mathbf G$ is a reciprocal-lattice vector, so $|\rho(\mathbf G)|=N$ and $S(\mathbf G)=N$:
+$S$ is proportional to the number of atoms (a ``Bragg peak''). Everywhere else the phases cancel and $S\approx0$.
+For fcc, $\mathbf G=\frac{2\pi}{a}(h,k,l)$ with $h,k,l$ \emph{all odd or all even}. In box units that is
+$\mathbf n=5(h,k,l)$. The families inside $k<20$ are (111), (200), (220), (311), (222), (400), (331), (420),
+at $G^*=7.08$, 8.17, 11.56, 13.55, 14.15, 16.34, 17.81, 18.27. For each family we store the average of
+$S(\mathbf G)/N$ over its vectors (file \texttt{bragg-mc\_T*.dat}): 1 for the perfect lattice.
+
+\paragraph{Order parameter $\Phi$.} The amplitude of the lowest Bragg peaks,
+\begin{equation}
+  \Phi = \frac1N\,\frac14\sum_{\mathbf G\in(111)}|\rho(\mathbf G)|,
+  \label{eq:phi}
+\end{equation}
+over the 4 vectors $\mathbf n=5(\pm1,1,1)$, is 1 for the perfect crystal, drops as atoms vibrate, and is
+small in a liquid (where each $|\rho(\mathbf k)|/N$ is a random number of mean $\sqrt\pi/(2\sqrt N)=0.04$).
+See \cref{sec:order} for its limits and for two improved order parameters.
+
+\subsection{How the step $\Delta$ was fixed (Question 3)}
+\label{sec:delta}
+
+\begin{plain}[The trade-off]
+If $\Delta$ is tiny, almost every move is accepted, but the atoms hardly move: the chain explores
+configuration space very slowly. If $\Delta$ is large, the moved atom almost always lands too close to a
+neighbour, $\Delta U$ is huge and the move is rejected: the chain does not move either. The efficient
+choice is in between. A common rule of thumb, which we followed, is to aim at about \SI{50}{\percent}
+acceptance. It is only a convention: there is no theorem that makes \SI{50}{\percent} optimal
+\cite{frenkel}.
+\end{plain}
+
+\textbf{Procedure.} Every run starts with $\Delta^*=0.1$. During the equilibration only, every 100 sweeps
+($5\times10^4$ moves), the acceptance ratio $a$ of the last 100 sweeps is measured and
+\begin{equation}
+  \Delta \;\leftarrow\; \Delta\times\min\!\left(\max\!\left(\frac{a}{0.5},\,0.5\right),\,1.5\right),
+  \label{eq:delta}
+\end{equation}
+i.e.\ $\Delta$ grows if more than half the moves are accepted and shrinks otherwise, by at most a factor
+1.5 per adjustment, so it cannot oscillate wildly. It is also kept between $0.01$ and $L/2$. At the end of
+the equilibration $\Delta$ is \emph{frozen}, and the production uses that fixed value (required by detailed
+balance, hypothesis 3 of \cref{sec:metropolis}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/delta.pdf}
+  \caption{Left: $\Delta^*$ during the equilibration of the heating runs at $\Ts=1,2,3,4$ (logarithmic
+  axis after 100 sweeps). The first adjustment is at sweep 100. Right: final $\Delta^*$ (acceptance
+  \SI{50}{\percent}) of every run of the three scans: heating from the crystal (blue), and the
+  liquid-started quench (orange) and cooling chain (green), \cref{sec:hysteresis}.}
+  \label{fig:delta}
+\end{figure}
+
+\textbf{Results} (\cref{fig:delta}). $\Delta$ settles within about 500 sweeps and then only fluctuates by about
+$\pm\SI{1}{\percent}$. In production, the acceptance of all 63 runs is between \SI{47.2}{\percent} and
+\SI{51.4}{\percent}. Final values: $\Delta^*=0.122$ ($\Ts=1$), $0.155$ ($\Ts=2$), $0.160$ ($\Ts=3$), $0.174$
+($\Ts=4$). Two physical observations:
+\begin{itemize}
+  \item $\Delta$ grows with $T$: at higher $T$ a larger $\Delta U$ is still accepted ($e^{-\Delta U/T}$), so
+        larger moves are allowed. In the crystal, $\Delta/2$ (the largest move per coordinate) is close to
+        the root-mean-square vibration amplitude per coordinate measured in \cref{sec:dw}: $0.061$ vs $0.063$
+        at $\Ts=1$. The moves have the size of the thermal vibrations, which is a natural scale.
+  \item At the \emph{same} $T$ the crystal needs a \emph{larger} $\Delta$ than the liquid: at $\Ts=2$, 0.155
+        (crystal) vs 0.139 (supercooled liquid). In the crystal every atom sits in a regular cage of 12
+        neighbours with the same free space in every direction; the dense liquid has irregular close
+        contacts that make many moves costly.
+\end{itemize}
+
+\begin{answer}{3}
+\label{ans:q3}
+$\Delta$ (the maximum displacement is $\pm\Delta/2$ per coordinate) was tuned automatically during the
+equilibration to reach \SI{50}{\percent} acceptance: starting from $\Delta^*=0.1$, every 100 sweeps it is
+multiplied by $a/0.5$ (with $a$ the acceptance of the last 100 sweeps), limited to $[0.5,1.5]$ per step.
+At the end of equilibration it is frozen, because changing $\Delta$ during production would break the
+symmetry of the trial moves and therefore detailed balance. It converges in about 500 of the $10^4$
+equilibration sweeps, to $\Delta^*=0.122$, $0.155$, $0.160$, $0.174$ at $\Ts=1,2,3,4$, and the production
+acceptance is \SIrange{47}{51}{\percent} in all runs. \SI{50}{\percent} is a conventional compromise
+between small, mostly accepted moves and large, mostly rejected ones.
+\end{answer}
+
+\subsection{Simulation plan}
+\label{sec:plan}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lXcc}
+\toprule
+Scan & Start & Equil.\ + prod.\ (sweeps) & Runs \\
+\midrule
+heat & perfect fcc lattice, one independent run per $T$ & $10^4+4\times10^4$ & 24 \\
+melt & fcc lattice at $\Ts=6$: produces a liquid ($\Phi=0.053$) & $8000+2000$ & 1 \\
+quench & the $\Ts=6$ liquid, dropped directly to $T$ & $10^4+4\times10^4$ & 24 \\
+chain & cooled step by step, $\Ts=4.0\to0.5$, each run from the previous one & $4000+2\times10^4$ & 14 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Temperatures of the heat and quench scans: $\Ts=0.5$, 0.75, 1.0, 1.25, 1.5, then every 0.1 from 1.6 to
+3.0 (dense near melting), then 3.25, 3.5, 3.75, 4.0. The runs required by the assignment are the heat runs
+at $\Ts=1,2,3,4$. All runs use different random seeds, recorded together with every other parameter, the
+program version and its checksum. The 63 runs ran in parallel overnight in \SI{4.7}{\hour} (a driver
+script, \texttt{run\_all.py}, launched them and checked that the $\Ts=6$ run was really liquid before using it).
+
+\subsection{Statistical errors and equilibration}
+\label{sec:errors}
+
+\paragraph{Correlated samples.} Each sweep only moves every atom a little, so consecutive samples are
+very similar. The naive error $\sigma_A/\sqrt M$ (with $\sigma_A$ the standard deviation of the $M$ samples)
+then underestimates the true error. The standard fix is \emph{block averaging} \cite{flyvbjerg}: cut the
+series into blocks of length $m$, average each block, and compute the error from the scatter of the block
+means. When $m$ is much longer than the correlation time, the block means are independent and the error
+estimate reaches a plateau, which is the true error.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/block_errors.pdf}
+  \caption{Error of the mean of $U^*/N$ (left) and $P^*$ (right) against block length, for the heating runs
+  at $\Ts=1,2,3,4$ ($4\times10^4$ production sweeps). Stars: the error reported by the program (10 blocks of
+  4000 sweeps).}
+  \label{fig:blocks}
+\end{figure}
+
+\cref{fig:blocks} shows that the naive error (block length 1) is 4 to 9 times too small. At $\Ts=1$ the curve
+reaches a plateau at about 64 sweeps. At $\Ts=2$--4 it keeps growing up to about $10^3$ sweeps: the
+correlation function of $U$ has a long, weak tail (still 0.04--0.14 after 100 sweeps), typical of slow
+collective modes that single-atom moves relax only slowly. The error printed by the program, with 10 blocks
+of 4000 sweeps, is longer than this tail, so it is the right value to quote. It has an uncertainty of about
+\SI{25}{\percent}, because it is computed from only 10 numbers. From it we get an effective correlation time
+$\tau=\frac12(\text{err}/\text{naive err})^2$ of 8 sweeps at $\Ts=1$ and 30--40 sweeps at $\Ts=2$--4. A
+production of $4\times10^4$ sweeps therefore contains about 500 to 2500 independent samples: \textbf{the
+runs are long enough}, with relative errors below \SI{0.3}{\percent} on $U$.
+
+\paragraph{Was each run in equilibrium during production?} We split each production run in 4 quarters and
+compared the quarter averages of $U$ with their errors. A run is flagged as \emph{non-stationary} if the
+spread of the 4 means is more than 6 times the error of one quarter. We measured the false-alarm rate of this
+test on artificial stationary series: \num{2.5e-4} per run. 8 of the 63 runs are flagged (\cref{sec:hysteresis}).
+In all of them the system was melting or crystallising during the production, so their averages are not
+equilibrium values. None of the four assignment runs is flagged.
+
+\subsection{How the code was validated}
+
+Every new piece was tested against an independent calculation before being used:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5cm}X}
+\toprule
+Test & Result \\
+\midrule
+Lattice energy vs direct lattice sum & $-8.599041$ vs $-8.599042$ \\
+$S(k)$, Bragg peaks, $\Phi$ vs a separate Python (numpy) calculation over the full $\mathbf k$ sphere
+& agreement to 7--8 digits \\
+Same input, same output (reproducibility) & identical $U$, $P$, $\Phi$ \\
+Restart: run A, then B from A's final configuration & continuous $U$ and $\Phi$ \\
+Wrong inputs ($N\ne4n^3$, $T\le0$, wrong box in restart file) & the program stops with an error \\
+Block-error routine on a process with known exact error & 0.0153 vs exact 0.0158 \\
+Order parameters on perfect, rotated and random configurations & \cref{sec:order} \\
+Harmonic force constants vs finite differences of the energy & agreement to $10^{-7}$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Results at $\Ts=1,2,3,4$}
+\label{sec:results}
+% =====================================================================
+
+\subsection{What state is each run in?}
+
+\begin{itemize}
+  \item $\Ts=1$ and $\Ts=2$: the crystal survives the whole run ($\Phi=0.905$ and $0.811$). No atom ever left
+        its lattice site (checked on the final configuration, \cref{sec:dw}).
+  \item $\Ts=3$ and $\Ts=4$: both runs start from the crystal and \textbf{melt during equilibration}, after about
+        5300 and 900 sweeps respectively (the equilibration log shows $\Phi$ dropping from about 0.7 to the liquid
+        value). Their production runs are entirely liquid ($\Phi=0.063$, 0.060). This is confirmed by the two
+        runs that started from a liquid at the same $T$ (\cref{sec:hysteresis}): at $\Ts=3$ the three scans give
+        $U^*/N=-3.364(7)$, $-3.356(8)$, $-3.370(10)$, equal within errors. The same liquid is reached from
+        both sides, so these are genuine equilibrium results.
+  \item $\Ts=2$ lies \emph{inside} the solid--liquid coexistence region at this density
+        ($1.79<\Ts<2.47$, \cref{sec:hysteresis}). In an infinite system it would split into crystal and
+        liquid regions. Our box of 500 atoms is too small to hold an interface, so it stays homogeneous: a
+        crystal if it starts as a crystal, a liquid if it starts as a liquid. We report the crystal, as the
+        assignment intends.
+\end{itemize}
+
+\subsection{Energy and pressure}
+
+\begin{table}[H]
+  \centering
+  \caption{Energy and pressure of the heating runs. $\sigma$ is the standard deviation of the instantaneous
+  values (size of the fluctuations), err the error of the mean (block averaging). Real units:
+  $\varepsilon N_A=\SI{0.9961}{\kilo\joule\per\mole}$, $\varepsilon/\sigma^3=\SI{41.898}{\mega\pascal}$.}
+  \label{tab:UP}
+  \begin{tabular}{cccccccc}
+    \toprule
+    $\Ts$ & $U^*/N$ & $\sigma_U$ & $U/N$ (\si{\kilo\joule\per\mole}) & $P^*$ & $\sigma_P$ & $P$ (\si{\mega\pascal}) & $\Phi$ \\
+    \midrule
+    1 & \num{-7.2255(11)} & 0.051 & \num{-7.197(1)} & \num{9.483(6)} & 0.29 & \num{397.3(2)}   & 0.905 \\
+    2 & \num{-5.943(4)}   & 0.100 & \num{-5.919(4)} & \num{17.61(2)} & 0.54 & \num{738.0(9)}   & 0.811 \\
+    3 & \num{-3.364(7)}   & 0.148 & \num{-3.351(7)} & \num{32.64(4)} & 0.78 & \num{1367.7(15)} & 0.063 \\
+    4 & \num{-2.217(7)}   & 0.187 & \num{-2.208(7)} & \num{39.74(4)} & 0.97 & \num{1665.0(16)} & 0.060 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Discussion.} The energy rises with $T$ in two different ways. Between $\Ts=1$ and 2 the slope is
+$\Delta U/\Delta T=1.28$, close to the value $\tfrac32$ expected for a harmonic crystal (each of the $3N$
+vibrational modes stores $\tfrac12k_BT$ of potential energy; \cref{sec:harmU} explains the
+difference). Between 2 and 3 it jumps by $2.58$: this includes the \emph{latent heat} of melting, the
+energy needed to break the order of the crystal. Comparing the crystal and the liquid at the same
+temperature (heating and cooling branches at $\Ts=2.47$, \cref{fig:hysteresis}) gives a latent energy of
+about $1.27\varepsilon$ per atom (\SI{1.26}{\kilo\joule\per\mole}). Between 3 and 4 the liquid's slope is
+1.16. The pressure grows with $T$ at fixed volume (thermal pressure) and also jumps on melting
+($17.6\to32.6$): at the same density the liquid pushes harder on the walls than the crystal.
+
+\textbf{Fluctuations.} $\sigma_U$ and $\sigma_P$ grow with $T$, and they carry information. In the canonical
+ensemble the energy fluctuations give the (configurational) heat capacity per atom,
+$c=N\sigma_U^2/T^2$ (in units of $k_B$). This gives $c=1.32$, 1.25, 1.22, 1.09 at $\Ts=1,2,3,4$. The
+slope $dU/dT$ of the curves gives 1.29 and 1.34 for the crystal at $\Ts=1$ and 2 (derivative of the fit
+of \cref{sec:harmU}) and 1.16 for the liquid between 3 and 4. Two independent routes to the same
+quantity agree to within about \SI{7}{\percent}: a consistency check that the simulation samples the
+canonical ensemble correctly.
+
+\subsection{Radial distribution function (Question 4)}
+\label{sec:gr}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/gr.pdf}
+  \caption{Left: $g(r)$ of the heating runs at $\Ts=1,2$ (crystal) and $3,4$ (liquid). Dotted lines: ideal fcc
+  neighbour shells $r_{nn}\sqrt m$. Right: $g(r)$ at the same $\Ts=2$ and density for the crystal (heating
+  run) and the supercooled liquid (quench run).}
+  \label{fig:gr}
+\end{figure}
+
+\needspace{6\baselineskip}\paragraph{Qualitative.}
+\begin{itemize}
+  \item \textbf{Crystal ($\Ts=1$).} $g(r)=0$ below $r\approx0.9$ (atoms cannot overlap), then a series of
+        sharp peaks \emph{at the fcc shell distances} (dotted lines), separated by deep minima where $g$ almost
+        vanishes: atoms are found only at lattice distances. The peaks at 1.087, 1.883, 2.175 and 2.664 are
+        clear. The 2nd shell (1.538, only 6 neighbours) is a small peak. The oscillations do not decay up to
+        $L/2$: this is \emph{long-range order}. Our curve reproduces the reference figure of the assignment
+        (first peak $\approx4.4$ at $r\approx1.07$).
+  \item \textbf{Heating the crystal ($\Ts=1\to2$).} The peaks stay at the same positions (same lattice) but
+        become lower and wider, and the minima fill in: the atoms vibrate more around their sites. This is
+        the real-space version of the Debye--Waller effect (\cref{sec:dw}).
+  \item \textbf{Melting ($\Ts=2\to3$).} The structure changes \emph{qualitatively}. Only the first peak
+        survives clearly. The 2nd--3rd crystal shells merge into one broad peak at $r\approx1.9$, the 4th--5th
+        into one at $\approx2.8$, and the oscillations die out within about $3\sigma$. Only \emph{short-range
+        order} remains: each atom has a shell of neighbours, but there is no lattice. Again in agreement with
+        the reference figure ($\Ts=3$: first peak $\approx2.8$ at $r\approx1.0$).
+  \item \textbf{Heating the liquid ($\Ts=3\to4$).} Small, smooth changes: lower peaks, shallower minima.
+  \item \textbf{Same $T$, different state} (\cref{fig:gr}, right). At $\Ts=2$ the crystal and the supercooled
+        liquid have the same density and temperature, and differ only in their order. This is the cleanest
+        illustration that the shape of $g(r)$ reflects the state (crystal or liquid), not just $T$.
+\end{itemize}
+
+\needspace{6\baselineskip}\paragraph{Quantitative.}
+
+\begin{table}[H]
+  \centering
+  \caption{Features of $g(r)$ (bin width 0.019). $n_1$: number of neighbours within the first minimum,
+  $4\pi\rho\int_0^{r_{\min}}r^2g\,dr$.}
+  \label{tab:gr}
+  \begin{tabular}{lcccccccc}
+    \toprule
+    run & $r_{\text{peak}}$ & $g_{\text{peak}}$ & $r_{\min}$ & $g_{\min}$ & $n_1$ & 2nd peak $r$ & 2nd peak $g$ \\
+    \midrule
+    $\Ts=1$ crystal        & 1.067 & 4.42 & 1.317 & 0.10 & 12.0 & 1.874 & 2.39 \\
+    $\Ts=2$ crystal        & 1.048 & 3.34 & 1.355 & 0.35 & 12.3 & 1.874 & 1.72 \\
+    $\Ts=2$ liquid (quench)& 1.009 & 3.13 & 1.432 & 0.52 & 13.2 & 1.913 & 1.32 \\
+    $\Ts=3$ liquid         & 0.990 & 2.81 & 1.432 & 0.59 & 13.1 & 1.913 & 1.28 \\
+    $\Ts=4$ liquid         & 0.990 & 2.62 & 1.432 & 0.63 & 13.1 & 1.893 & 1.25 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item The \textbf{first peak} drops from 4.42 to 2.62, most strongly on melting. In the crystal it sits at
+        1.067, slightly inside $r_{nn}=1.087$: $g(r)$ divides the number of pairs by the shell volume
+        $4\pi r^2dr$, which favours the inner side of a broadened peak. In the liquid it moves further in, to
+        0.99: without a lattice holding them at $r_{nn}$, neighbours can come closer, up to the repulsive wall.
+  \item The \textbf{first minimum} rises from 0.10 to 0.63 and moves out from 1.32 to 1.43: the first shell of
+        the liquid is broader and less separated from the second.
+  \item The \textbf{coordination number} is exactly 12.0 in the crystal at $\Ts=1$ (fcc) and about 13 in the
+        liquid. The liquid number is larger only because its first shell extends to a larger $r_{\min}$; it
+        does not mean a denser packing.
+  \item The \textbf{2nd main peak} of the crystal (at 1.874, the 24 neighbours of the 3rd shell) drops from 2.39
+        to 1.72 between $\Ts=1$ and 2, and becomes the broad liquid peak of height about 1.3 at 1.9.
+\end{itemize}
+
+\subsection{Structure factor (Question 4)}
+\label{sec:sk}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/sk.pdf}
+  \caption{$S(k)$ of the heating runs, averaged over the $\mathbf k$ vectors of each shell. Top: crystal
+  ($\Ts=1,2$), logarithmic axis, with the fcc Bragg families marked. Bottom: liquid ($\Ts=3,4$), linear
+  axis.}
+  \label{fig:sk}
+\end{figure}
+
+\needspace{6\baselineskip}\paragraph{Qualitative.}
+\begin{itemize}
+  \item \textbf{Crystal.} $S(k)$ has sharp \textbf{Bragg peaks} at exactly the 8 fcc families, about $10^4$ times
+        higher than the background between them (note the logarithmic axis). Between the peaks there is a
+        weak, irregular \emph{diffuse} background of order 0.1--1. At small $k$, $S(k)\to0.01$.
+  \item \textbf{Heating the crystal ($\Ts=1\to2$).} The Bragg peaks stay at the same $k$ (same lattice) but lose
+        intensity, \emph{more at large $k$}, while the diffuse background grows (thermal diffuse scattering:
+        the intensity lost by the Bragg peaks moves to the rest of $k$-space).
+  \item \textbf{Melting.} The Bragg peaks disappear completely. $S(k)$ becomes a smooth function with a main peak
+        at $k\approx7.3$, close to the old (111) position (the liquid keeps the same nearest-neighbour distance)
+        and damped oscillations around 1 at larger $k$ (period $\approx2\pi/r_{\text{peak}}$).
+  \item \textbf{Heating the liquid ($\Ts=3\to4$).} The main peak gets lower and the oscillations weaker, as in $g(r)$.
+\end{itemize}
+
+\needspace{6\baselineskip}\paragraph{Quantitative.}
+
+\begin{table}[H]
+  \centering
+  \caption{Bragg intensities $S(\mathbf G)/N$ (production average, error in the last digit $\le2$) at $\Ts=1$ and 2.}
+  \label{tab:bragg}
+  \begin{tabular}{lcccccccc}
+    \toprule
+    family & 111 & 200 & 220 & 311 & 222 & 400 & 331 & 420 \\
+    $G^*$  & 7.08 & 8.17 & 11.56 & 13.55 & 14.15 & 16.34 & 17.81 & 18.27 \\
+    \midrule
+    $\Ts=1$ & 0.820 & 0.767 & 0.589 & 0.484 & 0.453 & 0.350 & 0.287 & 0.269 \\
+    $\Ts=2$ & 0.659 & 0.575 & 0.332 & 0.223 & 0.193 & 0.118 & 0.078 & 0.070 \\
+    ratio   & 0.80 & 0.75 & 0.56 & 0.46 & 0.43 & 0.34 & 0.27 & 0.26 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Bragg peaks.} $S(\mathbf G)/N=1$ for the perfect lattice. At $\Ts=1$ it is 0.82 for (111) and 0.27 for
+        (420), and between $\Ts=1$ and 2 the (111) peak keeps \SI{80}{\percent} of its intensity, the (420) peak
+        only \SI{26}{\percent}. This is the Debye--Waller law $S(\mathbf G)/N=e^{-G^2\avg{u^2}/3}$: since
+        $\ln(\text{ratio})=-G^2\,[\avg{u^2}_{T=2}-\avg{u^2}_{T=1}]/3$, the (111) ratio gives an increase of
+        $\avg{u^2}$ of 0.0131 and the (420) ratio 0.0122, consistent with each other and with the full fit of
+        \cref{sec:dw} (0.0122).
+  \item The shell average of $S(k)$ at the (111) shell is 58.6 at $\Ts=1$. That shell has 28 vectors, 4 of them
+        Bragg vectors, so we expect $\frac{4}{28}\times500\times0.820=58.5$ plus a small diffuse part: consistent.
+  \item \textbf{Liquid main peak.} $S(k_{\max})=2.83$ at $k=7.31$ for $\Ts=3$ and 2.53 at $k=7.31$ for $\Ts=4$.
+        Hansen and Verlet \cite{hansen} observed that a simple liquid freezes when its main peak reaches about
+        2.85. This is a rule of thumb: later work found values between about 2.7 and 3.0 along the LJ freezing
+        line \cite{hvspread}. In our liquid scan the peak is about 3.0 at the literature freezing temperature
+        $\Ts=2.47$, inside that range.
+  \item \textbf{Small $k$.} $S(k\to0)=\rho k_BT\kappa_T$ measures the isothermal compressibility $\kappa_T$. At the
+        smallest $k$ of the box, $S=0.009$ ($\Ts=1$), 0.018 ($\Ts=2$), 0.023 ($\Ts=3$), 0.027 ($\Ts=4$): the
+        compressed crystal and liquid are both nearly incompressible, the liquid somewhat less so.
+\end{itemize}
+
+\begin{answer}{4}
+\label{ans:q4}
+\textbf{$g(r)$, qualitative}: the crystal ($\Ts=1,2$) has sharp peaks at the fcc shell distances, deep minima and
+oscillations that persist to $L/2$ (long-range order). Heating the crystal broadens and lowers the peaks without
+moving them. Melting ($\Ts=3,4$) destroys the lattice peaks: only a first-neighbour peak and a few broad, damped
+oscillations remain (short-range order). Heating the liquid smooths it further.
+
+\textbf{$g(r)$, quantitative}: the first peak falls from 4.42 ($\Ts=1$) to 3.34, 2.81, 2.62 ($\Ts=4$) and moves from
+$r=1.067$ (crystal) to 0.99 (liquid). The first minimum rises from 0.10 to 0.63 and moves from 1.32 to 1.43. The
+coordination number goes from 12.0 (fcc) to about 13 (broader liquid shell).
+
+\textbf{$S(k)$, qualitative}: the crystal shows Bragg peaks at the 8 fcc families on a weak diffuse background.
+Heating reduces the Bragg peaks, more at large $G$, and raises the background. Melting removes them and leaves a
+smooth liquid $S(k)$ with a main peak near the old (111) position and damped oscillations around 1.
+
+\textbf{$S(k)$, quantitative}: $S(\mathbf G)/N$ for (111) goes from 0.82 to 0.66, for (420) from 0.27 to 0.07 between
+$\Ts=1$ and 2, following $e^{-G^2\avg{u^2}/3}$ with $\avg{u^2}$ increasing by 0.012. The liquid main peak is 2.83
+($\Ts=3$) and 2.53 ($\Ts=4$), and $S(k\to0)$ grows from 0.009 to 0.027 with $T$.
+\end{answer}
+
+% =====================================================================
+\section{Extra 1: an order parameter that tells crystal from liquid}
+\label{sec:order}
+% =====================================================================
+
+\subsection{$\Phi$ from the box-aligned Bragg peaks}
+
+$\Phi$ (\cref{eq:phi}) is cheap and has a time series in every run. On heating it goes from 0.951 ($\Ts=0.5$)
+to 0.722 ($\Ts=2.7$), then drops to the liquid value of about 0.06 (\cref{fig:hysteresis}). The liquid value
+is a bit higher than the ideal-gas value 0.040 because the liquid has more structure at $k=G_{111}$
+($S=2.4$ there instead of 1).
+
+\subsection{A surprise: a crystal that $\Phi$ cannot see}
+
+The step-by-step cooling run at $\Ts=0.5$ ended with $U^*/N=-7.60$, close to the crystal ($-7.89$) and far
+from the liquid. But its $\Phi=0.012$ was even \emph{below} the liquid value. To understand this we computed,
+on the final configuration, the largest $S(\mathbf k)/N$ over \emph{all} box vectors. It is 0.87, at
+$\mathbf n=(1,5,7)$. Since $1^2+5^2+7^2=75=3\times5^2$, this vector has exactly the length of the (111)
+vectors $5(1,1,1)$, but it points in a different direction: \textbf{the liquid crystallised into a good fcc crystal
+rotated with respect to the box}. $\Phi$ looks only at the 4 box-aligned (111) vectors, so it is blind to it.
+
+Is such a crystal possible in a periodic box? Yes: the three vectors $(1,5,7)$, $(1,-5,7)$, $(7,-5,-1)$ all have
+$|\mathbf n|^2=75$, their mutual scalar products are $\pm25$ (angles with $\cos\theta=\pm\frac13$, exactly the angles
+between (111) directions of a cube), and they generate a reciprocal lattice whose real-space lattice has
+exactly 500 sites in our box. We built that rotated crystal explicitly and used it as a test.
+
+\subsection{Two orientation-independent order parameters}
+
+\begin{itemize}
+  \item $\boldsymbol{\varphi_{\max}}$: the largest $|\rho(\mathbf k)|/N$ over all 28 box vectors with $|\mathbf n|^2=75$
+        (the 4 aligned ones and the 24 of type (1,5,7)). Same units as $\Phi$.
+  \item $\boldsymbol{Q_6}$: the Steinhardt bond-orientational order parameter \cite{steinhardt}. For every pair closer
+        than $r=1.40$ (the first minimum of $g(r)$), take the direction of the bond, average the spherical
+        harmonics $Y_{6m}$ over all bonds, and compute $Q_6=\sqrt{\frac{4\pi}{13}\sum_m|\bar Y_{6m}|^2}$. It does not
+        depend on any direction at all. It is 0.5745 for perfect fcc and about 0.03 for our liquid.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Tests of the order parameters (perfect and rotated crystals built analytically; random = ideal gas).}
+  \begin{tabular}{lccc}
+    \toprule
+    configuration & $\Phi$ & $\varphi_{\max}$ & $Q_6$ \\
+    \midrule
+    perfect fcc, box-aligned & 1.000 & 1.000 & 0.5745 \\
+    perfect fcc, rotated, (111) along (1,5,7) & \textbf{0.000} & 1.000 & 0.5745 \\
+    random positions & 0.04 & 0.087 & 0.02 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Both are computed in Python on the final configuration of each run (we did not rerun the simulations). With
+them every run is classified (\cref{fig:hysteresis}, bottom):
+crystal if $\varphi_{\max}>0.5$, liquid if $Q_6<0.1$, otherwise a disordered solid.
+
+\begin{keyres}
+A crystal in a periodic box can grow in any orientation compatible with the box, not only aligned with it. An
+order parameter built on fixed Bragg vectors ($\Phi$) misses such crystals; $\varphi_{\max}$ and $Q_6$ do not. All
+cooling runs below $\Ts\approx1$ that crystallised did so in a rotated orientation.
+\end{keyres}
+
+% =====================================================================
+\section{Extra 5: heating versus cooling, superheating and hysteresis}
+\label{sec:hysteresis}
+% =====================================================================
+
+\subsection{Where does the LJ system melt at $\rs=1.1$?}
+
+To interpret the scans we need the true equilibrium phase diagram. It cannot be obtained from simple
+simulations like ours (\cref{sec:discussion}); it requires free-energy methods. McNeil-Watson and Wilding
+\cite{mcneil} computed the solid--liquid coexistence line of the LJ system with phase-switch MC, with the
+same truncation as ours (cut at $L/2$ plus tail corrections). Interpolating their coexistence densities
+($N=256$, Table II) to $\rs=1.1$:
+\begin{itemize}
+  \item the coexisting \emph{solid} has density 1.1 at $\Ts=1.79$: below this, the crystal is the stable state;
+  \item the coexisting \emph{liquid} has density 1.1 at $\Ts=2.47$: above this, the liquid is the stable state;
+  \item in between, the stable state is a mixture of both phases (grey band in \cref{fig:hysteresis}).
+\end{itemize}
+Their $N=108$ data give 1.81 and 2.46, so finite-size effects on these values are a few hundredths.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/hysteresis.pdf}
+  \caption{The three scans: heating from the fcc lattice (blue circles), quench from the $\Ts=6$ liquid
+  (orange squares) and step-by-step cooling chain (green triangles). Top: energy and pressure (error bars
+  smaller than the symbols). Bottom: orientation-independent order parameters of the final configuration.
+  Open symbols: runs that were melting or crystallising during production (not equilibrium averages). Grey band:
+  solid--liquid coexistence at $\rs=1.1$ from the literature \cite{mcneil}.}
+  \label{fig:hysteresis}
+\end{figure}
+
+\subsection{What the scans show}
+
+\paragraph{Heating: superheating.} The crystal stays crystalline up to $\Ts=2.7$: through the coexistence
+region and \SI{9}{\percent} beyond the temperature where only the liquid is stable. It melts at $\Ts=2.8$.
+
+\paragraph{Cooling: supercooling.} Both cooling scans stay liquid down to $\Ts\approx1.4$--1.5, about 1.0 below
+the freezing temperature 2.47 and even below the melting temperature 1.79. The quench and the chain agree with each
+other, and with the heating runs above 2.9 (e.g.\ $\Ts=4$: $U^*/N=-2.217$, $-2.233$, $-2.218$).
+
+\paragraph{The hysteresis loop.} Between $\Ts\approx1.4$ and 2.7 two different states exist at the same $T$ and
+$\rho$, with very different energies (about $1.3\varepsilon$ per atom apart) and pressures (about 7 units, i.e.\
+\SI{300}{\mega\pascal}). Which one we get depends only on the history. The loop is much wider on the cooling side:
+a liquid has to \emph{create} an ordered crystal nucleus by chance, which is very unlikely in 500 atoms, while a
+crystal heated far enough becomes mechanically unstable.
+
+\begin{plain}[Why does the crystal not melt at 2.47?]
+Melting needs a seed of liquid. In a real crystal it starts at surfaces, grain boundaries or defects. Our crystal
+is perfect and periodic: it has no surface at all. A liquid droplet must appear spontaneously inside the
+crystal, and its interface costs free energy, so it only appears when the crystal is pushed far beyond its
+stability. The same is true, even more, for a crystal nucleus in a liquid. This is not a numerical error:
+superheating of crystals without surfaces and supercooling of clean liquids are real phenomena.
+\end{plain}
+
+\subsection{Watching melting happen}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/melting_traces.pdf}
+  \caption{Full history of four heating runs near the superheating limit: $U^*/N$ (averaged over 10 sweeps,
+  left) and $\Phi$ (right). The dashed line separates equilibration (with $\Delta$ being tuned) from production.}
+  \label{fig:melting}
+\end{figure}
+
+\cref{fig:melting} shows the process directly:
+\begin{itemize}
+  \item At $\Ts=2.9$ the crystal survives about 7000 sweeps and then melts within about 1500 sweeps:
+        a waiting time (until a liquid nucleus appears), then fast growth. The production is pure liquid.
+  \item At $\Ts=2.8$ the same happens at about sweep 19\,000, \emph{during production}. This run mixes crystal and
+        liquid and is not quoted as an equilibrium value (open symbol in \cref{fig:hysteresis}).
+  \item At $\Ts=2.6$ there is a ``failed melting'': around sweeps 17\,000--22\,000 $U$ rises and $\Phi$ drops to 0.62,
+        then both recover. A region of the crystal melted and recrystallised. The final configuration shows the
+        traces: 78 atoms are no longer at their original sites, and one site is empty while another is doubly
+        occupied (a vacancy and an interstitial, a Frenkel pair). At $\Ts=2.7$, 4 atoms swapped sites without leaving
+        defects; below 2.6 no atom ever left its site.
+\end{itemize}
+
+\subsection{How the liquid crystallises}
+
+\begin{itemize}
+  \item \textbf{Slow cooling (chain).} Crystallisation starts at $\Ts=1.2$ (a nucleus grows during the run,
+        $\varphi_{\max}=0.36$) and is complete at $\Ts=1.0$ and 0.5: a single fcc crystal, \textbf{rotated} with (111)
+        along (1,5,7) (\cref{sec:order}). Its energy at $\Ts=0.5$, $-7.60$, is still $0.29$ above the aligned crystal
+        ($-7.89$), so it contains defects or strain: a crystal that has to fit a rotated lattice into a cubic box is
+        not perfect.
+  \item \textbf{Instant quench.} The $\Ts=1.0$ quench crystallises during production, again into a rotated crystal
+        ($\varphi_{\max}=0.83$ at (5,$-1$,$-7$)). The deepest quenches, $\Ts=0.5$ and 0.75, do not crystallise:
+        $Q_6=0.32$ and 0.20 say that the atoms have crystal-like local environments, but $\varphi_{\max}=0.14$ and 0.30
+        say that there is no single crystal across the box. These are disordered solids (a polycrystal or a glass):
+        at low $T$ the atoms are too slow to rearrange into one crystal. Slow cooling makes a crystal, fast quenching
+        freezes in disorder, as in real materials.
+\end{itemize}
+
+\begin{keyres}
+At $\rs=1.1$ the LJ crystal is stable below $\Ts\approx1.79$ and the liquid above $2.47$ \cite{mcneil}. In our
+500-atom simulations the crystal survives up to $\Ts=2.7$ on heating and the liquid down to about 1.4 on cooling:
+a wide hysteresis loop caused by the free-energy barrier of nucleation. The first-order nature of melting shows up
+as a jump of $1.3\varepsilon$ per atom in the energy and about 7 units in $P^*$.
+\end{keyres}
+
+% =====================================================================
+\section{Extra 3: atomic vibrations from the Bragg peaks}
+\label{sec:dw}
+% =====================================================================
+
+\subsection{The Debye--Waller factor}
+
+In a crystal at temperature $T$ each atom is displaced by $\mathbf u_j$ from its site $\mathbf R_j$. Then
+$\rho(\mathbf G)=\sum_je^{i\mathbf G\cdot(\mathbf R_j+\mathbf u_j)}=\sum_je^{i\mathbf G\cdot\mathbf u_j}$, because
+$e^{i\mathbf G\cdot\mathbf R_j}=1$. If the displacements are Gaussian (harmonic vibrations) and isotropic (cubic
+crystal), $\avg{e^{i\mathbf G\cdot\mathbf u}}=e^{-G^2\avg{u^2}/6}$, with $\avg{u^2}$ the 3D mean-square displacement, and
+\begin{equation}
+  \frac{S(\mathbf G)}{N}\simeq e^{-G^2\avg{u^2}/3}.
+  \label{eq:dw}
+\end{equation}
+So a plot of $\ln[S(\mathbf G)/N]$ against $G^2$ should be a straight line through the origin with slope
+$-\avg{u^2}/3$. We measure $\avg{u^2}$ in three independent ways:
+\begin{enumerate}
+  \item \textbf{Debye--Waller fit} of \cref{eq:dw} to the 8 Bragg families (production averages).
+  \item \textbf{Directly}: the distance of every atom from its nearest lattice site in the final configuration, after
+        removing the drift of the centre of mass. (In MC the whole crystal performs a slow random walk, up to
+        $0.8\sigma$ in our runs. That is not a vibration.)
+  \item \textbf{Harmonic theory} of our exact crystal: expanding $U$ to second order in the displacements gives a
+        $1500\times1500$ matrix of force constants (the Hessian of $U$). Its eigenvalues $\lambda_s$ are the squared
+        vibration frequencies of the normal modes (phonons). Classical equipartition gives each mode $\frac12k_BT$, so
+        $\avg{u^2}/T=\frac1N\sum_s1/\lambda_s$ over the $3N-3$ non-zero modes (the 3 zero modes are translations of the
+        whole crystal). This has \textbf{no free parameter}. We computed the Hessian with the same cut-off as the
+        simulation and checked it against finite differences of the energy ($10^{-7}$).
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/debye_waller.pdf}
+  \caption{Left: $\ln[S(\mathbf G)/N]$ against $G^2$ for the 8 Bragg families, with weighted straight-line fits.
+  Right: $\avg{u^2}$ against $T$ from the Debye--Waller fit, from the final configurations (direct), and from harmonic
+  lattice dynamics of the 500-atom crystal (no fit). The Einstein model treats each atom as vibrating alone in the
+  field of fixed neighbours.}
+  \label{fig:dw}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Mean-square displacement $\avg{u^2}$ (in $\sigma^2$). Harmonic theory: $\avg{u^2}/T=0.01207$; Einstein model 0.00759.
+  Lindemann ratio $\sqrt{\avg{u^2}}/r_{nn}$. $c$: intercept of the fit (0 for Gaussian vibrations).}
+  \label{tab:dw}
+  \begin{tabular}{ccccccc}
+    \toprule
+    $\Ts$ & $\avg{u^2}$ (DW fit) & $\avg{u^2}$ (direct) & $\avg{u^2}/T$ & vs harmonic & intercept $c$ & Lindemann \\
+    \midrule
+    0.5 & 0.00600 & 0.00595 & 0.01200 & $-0.6\%$ & $-0.0003(3)$ & 0.071 \\
+    1.0 & 0.01181 & 0.01185 & 0.01181 & $-2.2\%$ & $-0.0021(6)$ & 0.100 \\
+    1.5 & 0.01782 & 0.01534 & 0.01188 & $-1.6\%$ & $-0.007(1)$  & 0.123 \\
+    2.0 & 0.02403 & 0.02088 & 0.01202 & $-0.4\%$ & $-0.019(3)$  & 0.143 \\
+    2.5 & 0.03151 & 0.03045 & 0.01260 & $+4.4\%$ & $-0.051(5)$  & 0.163 \\
+    2.7 & 0.03499 & 0.04093 & 0.01296 & $+7.4\%$ & $-0.074(7)$  & 0.172 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{What we learn.}
+\begin{itemize}
+  \item \textbf{The Debye--Waller law works.} At low $T$ the points of \cref{fig:dw} (left) are on straight lines through
+        the origin ($c\approx0$), and the direct $\avg{u^2}$ agrees within a few per cent. The direct values scatter more
+        (10--15\,\%) because they come from one snapshot.
+  \item \textbf{Harmonic theory predicts $\avg{u^2}$ to 0.6\,\%} at $\Ts=0.5$, without any adjustable parameter. This is a
+        strong, independent check of the whole simulation (potential, moves, acceptance rule, $S(k)$).
+  \item \textbf{The Einstein model fails by 37\,\%.} Atoms do not vibrate independently. Collective modes of long
+        wavelength (acoustic phonons) have low frequencies, and since $\avg{u^2}\propto\sum_s1/\lambda_s$ they dominate it,
+        much more than an average frequency suggests.
+  \item \textbf{Anharmonicity near melting.} Above $\Ts\approx2$, $\avg{u^2}/T$ grows (+7\,\% at 2.7), the intercept becomes
+        clearly negative and the points bend away from the line: the vibrations are no longer Gaussian.
+  \item \textbf{Lindemann criterion.} Lindemann \cite{lindemann} proposed that a crystal melts when the vibration amplitude
+        reaches a fixed fraction of the interatomic distance; values of about 0.1--0.15 are commonly quoted. We find 0.135
+        at the melting temperature 1.79 and 0.162 at the freezing temperature 2.47. Our superheated crystal reaches 0.172
+        before melting.
+\end{itemize}
+
+\subsection{Harmonic check of the energy}
+\label{sec:harmU}
+
+For a classical harmonic crystal equipartition gives exactly $U/N=U_{\text{lat}}+\frac{3N-3}{2N}T=U_{\text{lat}}+1.497\,T$, with
+$U_{\text{lat}}=-8.599$ the energy of the perfect lattice. Any deviation is due to anharmonicity.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/harmonic_U.pdf}
+  \caption{Left: $U^*/N$ of the crystal (heating runs) and the harmonic prediction. Right: the anharmonic part
+  $U^*/N-U_{\text{lat}}-1.497\,\Ts$, with the fit $b\,T^2+c\,T^3$ for $\Ts\le2$.}
+  \label{fig:harmU}
+\end{figure}
+
+A weighted fit $U-U_{\text{lat}}=aT+bT^2+cT^3$ for $\Ts\le2$ gives $a=1.487\pm0.006$, $b=-0.147\pm0.011$, $c=0.035\pm0.004$
+($\chi^2/\nu=4.1$ with $\nu=7$, 10 temperatures; the errors are multiplied by $\sqrt{\chi^2/\nu}$). The low-$T$ slope agrees with the
+harmonic $1.497$ within $1.7\sigma$: \textbf{equipartition is confirmed to about 1\,\%}. The anharmonic energy starts at
+order $T^2$ and is \textbf{negative}: $-0.036$ at $\Ts=0.5$, $-0.12$ at 1, $-0.34$ at 2.
+
+\begin{plain}[Why negative?]
+In classical statistics $\avg{x\,\partial V/\partial x}=k_BT$ for every coordinate (generalised equipartition). For
+$V\propto x^2$ this gives $\avg V=\frac12k_BT$; for a stiffer potential $V\propto x^4$ it gives $\avg V=\frac14k_BT$. A
+well that is \emph{stiffer} than a parabola therefore holds \emph{less} potential energy. An asymmetric (cubic) term
+does the opposite. For $V=\frac12kx^2+cx^3+gx^4$, perturbation theory gives
+$\avg V=\frac12k_BT+\left(\frac{15c^2}{2k^3}-\frac{3g}{k^2}\right)(k_BT)^2$. Our negative $b$ means that at this high density
+the stiffening of the steep repulsive wall (the quartic term) wins over the asymmetry of the LJ well. This agrees with
+$\avg{u^2}/T$ \emph{decreasing} slightly between $\Ts=0.5$ and 1.25 (\cref{tab:dw}): stiffer than harmonic.
+\end{plain}
+
+% =====================================================================
+\section{Discussion: what is reliable, what is not, and how to improve}
+\label{sec:discussion}
+% =====================================================================
+
+\paragraph{What we trust.} The energies, pressures and structure at $\Ts=1$ (crystal) and at $\Ts=3,4$ (liquid)
+are equilibrium results with small, honestly estimated errors: the liquid values are reached from both sides,
+the crystal is validated by an exact harmonic theory, and the code passed every independent check.
+
+\paragraph{Limitations.}
+\begin{enumerate}
+  \item \textbf{$\Ts=2$ is not a unique equilibrium state.} It lies inside the coexistence region, and our result
+        depends on the starting configuration (crystal from heating, liquid from cooling). In a large system it
+        would phase-separate. With 500 atoms in a fixed box it cannot.
+  \item \textbf{Simple simulations cannot locate the melting point.} Superheating and supercooling mean that the
+        temperature where our runs change state is not the thermodynamic melting point. That needs free energies
+        (e.g.\ thermodynamic integration from an Einstein crystal \cite{frenkel}, phase-switch MC \cite{mcneil}) or a
+        simulation box that contains both phases with an interface.
+  \item \textbf{One run per temperature.} Nucleation is random. Repeating the runs near the transitions with
+        different seeds would give the \emph{probability} of melting or crystallising, and the superheating limit
+        depends on the run length.
+  \item \textbf{Finite size and periodic boundaries.} $N=500$, a cut-off that depends on $L$, and a cubic box that
+        accepts only some crystal orientations (rotated crystals carry strain, as the energy $-7.60$ vs $-7.89$
+        shows). The tail correction assumes $g(r)=1$ beyond $r_c$ (error 0.009 in the crystal).
+  \item \textbf{Slow dynamics.} Single-atom moves relax collective modes slowly (correlation times of 30--40 sweeps
+        with a long tail); the block errors are uncertain by about \SI{25}{\percent}.
+  \item \textbf{Order parameters.} $\Phi$ only sees box-aligned crystals, and the orientation-independent
+        $\varphi_{\max}$ and $Q_6$ were only computed on the final configurations.
+  \item \textbf{Empirical criteria.} Lindemann and Hansen--Verlet are rules of thumb, not laws.
+\end{enumerate}
+
+\paragraph{Improvements, in order of value.}
+\begin{enumerate}
+  \item Compute $\varphi_{\max}$ (or $Q_6$) during the run, to have the time series of crystallisation in the cooling runs.
+  \item Several seeds per temperature near 2.5--2.9 (heating) and 1.0--1.6 (cooling) to measure transition probabilities.
+  \item A free-energy calculation or a crystal--liquid coexistence simulation, to find the melting point ourselves.
+  \item An $(N,P,T)$ simulation, in which the volume can change on melting, so that crystal and liquid can be compared at
+        the same pressure (as in experiments).
+  \item A study of the efficiency (correlation time per CPU second) as a function of $\Delta$, to test the 50\,\% rule.
+  \item Larger systems, to quantify finite-size effects, and a comparison of the liquid results with an accurate LJ
+        equation of state \cite{jzg}.
+\end{enumerate}
+
+% =====================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+% =====================================================================
+
+\begin{itemize}
+  \item We extended our Practice 3 MC $(N,V,T)$ code to start from an fcc crystal and to measure $S(k)$, Bragg
+        peaks and an order parameter. Every addition was validated against an independent calculation.
+  \item At $\rs=1.1$: $\Ts=1$ is a crystal ($U^*/N=-7.2255(11)$, $P^*=9.483(6)$); $\Ts=2$ is a crystal inside the
+        coexistence region ($-5.943(4)$, $17.61(2)$); $\Ts=3$ and 4 are liquids ($-3.364(7)$, $32.64(4)$ and
+        $-2.217(7)$, $39.74(4)$). For argon that is \SIlist{120;240;359;479}{\kelvin}, \SI{1.85}{\gram\per\cubic\centi\metre}
+        and \SIrange{0.40}{1.67}{\giga\pascal}.
+  \item \textbf{Q1}: the Metropolis algorithm samples the Boltzmann distribution through a Markov chain with symmetric
+        moves and acceptance $\min(1,e^{-\beta\Delta U})$, relying on detailed balance and ergodicity. Ergodicity
+        is the weak point near melting.
+  \item \textbf{Q2}: reduced units based on $\sigma$, $\varepsilon$, $k_B$; conversion factors \SI{119.8}{\kelvin},
+        \SI{41.90}{\mega\pascal}, \SI{0.996}{\kilo\joule\per\mole}, \SI{1848}{\kilo\gram\per\cubic\metre} for $\rs=1.1$.
+  \item \textbf{Q3}: $\Delta$ tuned during equilibration to \SI{50}{\percent} acceptance, then frozen
+        ($\Delta^*=0.12$--0.17).
+  \item \textbf{Q4}: heating the crystal lowers and broadens the $g(r)$ peaks and the Bragg peaks (Debye--Waller);
+        melting removes the long-range order, leaving a liquid $g(r)$ and a smooth $S(k)$ with a main peak of 2.8.
+  \item \textbf{Extras}: a rotation-invariant order parameter revealed crystals that grew rotated in the box; heating and
+        cooling scans show superheating up to $\Ts=2.7$ and supercooling down to about 1.4 around the true coexistence
+        region 1.79--2.47; and the Bragg peaks give atomic vibrations in agreement with exact harmonic lattice dynamics
+        (0.6\,\%), with a Lindemann ratio of 0.135 at the melting temperature.
+\end{itemize}
+
+% ================= REFERENCES =================
+\begin{thebibliography}{99}
+\bibitem{metropolis} N.~Metropolis, A.~W.~Rosenbluth, M.~N.~Rosenbluth, A.~H.~Teller and E.~Teller,
+  ``Equation of state calculations by fast computing machines'', \emph{J.\ Chem.\ Phys.}\ \textbf{21}, 1087 (1953).
+\bibitem{frenkel} D.~Frenkel and B.~Smit, \emph{Understanding Molecular Simulation}, 2nd ed.\ (Academic Press, 2002).
+\bibitem{allen} M.~P.~Allen and D.~J.~Tildesley, \emph{Computer Simulation of Liquids} (Oxford University Press, 1987).
+\bibitem{mcneil} G.~C.~McNeil-Watson and N.~B.~Wilding, ``Freezing line of the Lennard-Jones fluid: a phase switch
+  Monte Carlo study'', \emph{J.\ Chem.\ Phys.}\ \textbf{124}, 064504 (2006), arXiv:cond-mat/0511167.
+\bibitem{hansen} J.-P.~Hansen and L.~Verlet, ``Phase transitions of the Lennard-Jones system'',
+  \emph{Phys.\ Rev.}\ \textbf{184}, 151 (1969).
+\bibitem{hvspread} ``Crystal growth kinetics in Lennard-Jones and Weeks-Chandler-Andersen systems along the
+  solid-liquid coexistence line'', arXiv:1504.07484 (2015).
+\bibitem{steinhardt} P.~J.~Steinhardt, D.~R.~Nelson and M.~Ronchetti, ``Bond-orientational order in liquids and
+  glasses'', \emph{Phys.\ Rev.\ B} \textbf{28}, 784 (1983).
+\bibitem{flyvbjerg} H.~Flyvbjerg and H.~G.~Petersen, ``Error estimates on averages of correlated data'',
+  \emph{J.\ Chem.\ Phys.}\ \textbf{91}, 461 (1989).
+\bibitem{lindemann} F.~A.~Lindemann, \emph{Phys.\ Z.}\ \textbf{11}, 609 (1910).
+\bibitem{ashcroft} N.~W.~Ashcroft and N.~D.~Mermin, \emph{Solid State Physics} (Holt, Rinehart and Winston, 1976),
+  chapters 22--23 and Appendix N (harmonic crystal, Debye--Waller factor).
+\bibitem{jzg} J.~K.~Johnson, J.~A.~Zollweg and K.~E.~Gubbins, ``The Lennard-Jones equation of state revisited'',
+  \emph{Mol.\ Phys.}\ \textbf{78}, 591 (1993).
+\end{thebibliography}
+
+% ================= APPENDICES =================
+\newpage
+\appendix
+\section*{A.\quad How to reproduce every number in this report}
+\phantomsection\label{app:repro}
+\addcontentsline{toc}{section}{A. How to reproduce the results}
+
+\begin{lstlisting}[style=terminal]
+PROJECT/simulation/
+  mcsolid.f90          MC program (gfortran -O2 -o mcsolid.exe mcsolid.f90)
+  mc-solid.data        example input (T* = 1)
+  run_all.py           runs the 63 simulations in parallel -> runs/
+  analysis/order.py    phi_max, Q6 of final configurations
+  analysis/stats.py    block errors, drift test
+  analysis/crystal.py  lattice sites, <u^2>, Debye-Waller, harmonic
+  checks/              independent tests (check_*.py)
+PROJECT/report/
+  plots_project.ipynb  every figure and number of this report
+\end{lstlisting}
+
+The input file of the program (one line per parameter: moves of production, sampling interval and
+equilibration; $N$; $\Ts$; $\sigma$ in \si{\angstrom} and $\varepsilon/k_B$ in \si{\kelvin}; initial $\Delta^*$; $\rs$;
+random seed; $S(k)$ sampling interval and $k_{\max}$; start from lattice (0) or from \texttt{oldconf.data} (1)):
+\lstinputlisting[style=terminal]{../simulation/mc-solid.data}
+
+\section*{B.\quad The simulation program (\texttt{mcsolid.f90})}
+\phantomsection\label{app:code}
+\addcontentsline{toc}{section}{B. The simulation program}
+\lstinputlisting[style=fortran]{../simulation/mcsolid.f90}
+
+\section*{C.\quad Analysis modules}
+\phantomsection\label{app:python}
+\addcontentsline{toc}{section}{C. Analysis modules}
+\subsection*{\texttt{order.py}}
+\lstinputlisting[style=python]{../simulation/analysis/order.py}
+\subsection*{\texttt{crystal.py}}
+\lstinputlisting[style=python]{../simulation/analysis/crystal.py}
+\subsection*{\texttt{stats.py}}
+\lstinputlisting[style=python]{../simulation/analysis/stats.py}
+
+\end{document}
