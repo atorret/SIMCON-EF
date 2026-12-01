@@ -12,3 +12,7 @@
 
 # Python cache
 __pycache__/
+
+# raw MC output of the solid-Ar project (189 MB, regenerate with run_all.py)
+PROJECT/simulation/runs/
+PROJECT/simulation/runs_test/
