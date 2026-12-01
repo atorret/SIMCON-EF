@@ -9,3 +9,6 @@
 *.synctex.gz
 *.fls
 *.fdb_latexmk
+
+# Python cache
+__pycache__/
