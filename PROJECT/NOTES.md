@@ -526,8 +526,9 @@ anharmonic, starting at order T² with a negative coefficient.
   error is about ±0.006). That is equipartition to within about 1 %.
 - With a fixed at 1.497: b = −0.166, c = +0.042. **The anharmonic energy is negative**: −0.036 at T\* = 0.5,
   −0.12 at 1.0, −0.34 at 2.0, −0.42 at 2.7.
-- The pure-LJ crystal sits below the harmonic line. The atoms explore the softer, attractive side of the asymmetric LJ
-  well, where the energy rises more slowly than in the harmonic approximation.
+- The pure-LJ crystal sits below the harmonic line. ~~The atoms explore the softer, attractive side of the asymmetric
+  LJ well.~~ **Corrected in 5.10: that explanation was backwards.** A stiffer-than-harmonic (quartic) term *lowers* ⟨V⟩,
+  and an asymmetric (cubic) term *raises* it. So the negative sign means the stiff repulsive wall dominates.
 - (The older "slope 1.32" in 5.6 was a chord between T\* = 0.5 and 1.0 and already included the anharmonic term.)
 
 **g(r) (figure `gr.pdf`, Q4):**
@@ -559,8 +560,75 @@ anharmonic, starting at order T² with a negative coefficient.
 - **Liquid:** no Bragg peaks. There is a main peak at k ≈ 7.2 with height 2.8 (T\* = 3) and 2.5 (T\* = 4), then
   damped oscillations around 1. The peak sits near the former G₁₁₁ = 7.08, because the liquid keeps the same
   nearest-neighbour distance.
-- The liquid peak height of 2.8 is close to the Hansen–Verlet freezing value of about 2.85 for S(k_max). That fits
-  T\* = 3 being close to freezing at this density. **Check the exact criterion value in the literature before using it.**
+- ~~The liquid peak height of 2.8 is close to the Hansen–Verlet value, so T\* = 3 is close to freezing.~~ **Corrected in
+  5.10:** freezing at ρ\* = 1.1 is at T\* = 2.47, and the liquid peak there is about 3.0. The Hansen–Verlet value of
+  about 2.85 is a rule of thumb; later work reports 2.7–3.0 along the line.
+
+### 5.10 Step 9: the report (session 3)
+
+**File:** `report/project_report.tex` → `project_report.pdf`, built with `latexmk -pdf project_report.tex`. It has no
+errors, undefined references or overfull lines. Every page of the body was checked visually.
+
+**Audience** (user request): every student, including us. So everything is explained in detail, with "In plain words"
+boxes, an "Answer to Question N" box per question, "Key result" boxes, a glossary, and a summary page with a map of
+where each part of the assignment is answered.
+
+**Structure:**
+1. Introduction
+2. Units (Q2)
+3. Metropolis (Q1)
+4. Code and simulations (fcc lattice, S(k), Δ for Q3, plan, errors, validation)
+5. Results at T\* = 1–4 (U, P, g(r) and S(k) for Q4)
+6. Extra 1: order parameters
+7. Extra 5: hysteresis
+8. Extra 3: Debye–Waller and harmonic checks
+9. Discussion (limitations and improvements)
+10. Conclusions
+
+Appendices: A reproduction, B `mcsolid.f90`, C analysis modules. The listings are read directly from
+`../simulation/`, so they never go stale.
+
+**Notebook first:** every number in the report comes from `plots_project.ipynb`. Added this session:
+- the literature coexistence band in the hysteresis figure;
+- §9, "numbers quoted in the report": coordination numbers, the Bragg table, the liquid S(k) peak against T, the
+  Lindemann ratio at the literature temperatures, the real-unit density, and the heat capacity from fluctuations.
+
+**Literature verified this session** (sources read, not from memory):
+- LJ coexistence at ρ\* = 1.1: see section 7.
+- Hansen–Verlet: S(k_max) ≈ 2.85 at freezing, Phys. Rev. 184, 151 (1969), confirmed by secondary sources. Its spread
+  along the LJ line is about 2.7–3.0 (arXiv:1504.07484).
+- References I did not open but are standard: Metropolis 1953; Frenkel & Smit; Allen & Tildesley; Steinhardt 1983
+  (Q6 of fcc = 0.57452, which our test reproduces); Flyvbjerg & Petersen 1989; Lindemann 1910; Ashcroft & Mermin;
+  Johnson–Zollweg–Gubbins 1993.
+
+**New results quoted in the report:**
+- **Heat capacity, two routes** (canonical check): c = Nσ_U²/T² gives 1.32, 1.25, 1.22, 1.09 at T\* = 1–4. dU/dT
+  gives 1.29 and 1.34 (crystal, from the fit) and 1.16 (liquid, 3–4). Agreement within about 7 %.
+- Coordination number: 12.0 (crystal, T\* = 1), 12.3 (T\* = 2), about 13.1 (liquid; its first minimum is at a larger r).
+- Liquid S(k_max) along the quench branch: 3.0 at T\* = 2.4–2.5, 2.83 at 2.9, 2.74 at 3.0, 2.50 at 4.0 (noisy, because
+  it is the largest value over discrete box shells).
+- Lindemann ratio: 0.135 at T_m = 1.79, 0.162 at T_f = 2.47, 0.172 at the superheating limit 2.7.
+- Latent energy at T\* = 2.47 (crystal and liquid branches interpolated): 1.27ε per atom (1.26 kJ/mol).
+- Real units: n = 2.786e28 m⁻³, 1848 kg/m³. The LJ solid at p ≈ 0 (ρ\* ≈ 0.957) is 1608 kg/m³, so ours is compressed
+  by about 15 %. De Boer parameter Λ\* = h/(σ√(mε)) = 0.186 for Ar, so the classical treatment is fine.
+
+**Correction of 5.9 (anharmonic sign).** Generalised equipartition says ⟨x ∂V/∂x⟩ = kT. A harmonic V gives
+⟨V⟩ = kT/2, and V ∝ x⁴ gives kT/4. For V = ½kx² + cx³ + gx⁴, perturbation theory gives
+⟨V⟩ = kT/2 + (15c²/(2k³) − 3g/k²)(kT)², which I derived and checked. So the negative b means the **quartic stiffening
+of the repulsive wall dominates the cubic asymmetry** at this density. That is consistent with ⟨u²⟩/T *decreasing*
+slightly from T\* = 0.5 to 1.25.
+
+**Mistakes caught while writing** (each fixed before compiling):
+- The infinite-lattice formula: it is ½A₁₂ρ⁴ − A₆ρ², not what I first typed.
+- σ_U and σ_P were first written from memory, wrongly. Real values: 0.051, 0.100, 0.148, 0.187 and 0.29, 0.54, 0.78,
+  0.97.
+- The degrees of freedom of the U fit: ν = 7, not 8.
+- "Naive error 4–7× too small" should be 4–9×.
+
+**Still for the user to decide or check:**
+- The date on the cover ("December 2026").
+- Whether the full code listing should stay in the appendix (about 18 pages).
+- Wording and length of the plain-words boxes.
 
 ---
 
@@ -604,13 +672,20 @@ Bragg peaks, G = (2π/a)√(h²+k²+l²):
   pressure (about 1.6–1.7 g/cm³), so this is a compressed solid.
 - U\*: multiply by ε (per atom) or 0.996 kJ/mol.
 
-**Expected phase behaviour at ρ\* = 1.1** (my interpolation of the Hansen–Verlet 1969 freezing/melting data;
-**verify against the papers before writing it in the report**):
-- solid up to about T\* ≈ 1.9
-- solid–liquid coexistence about 1.9–2.6
-- liquid above about 2.6
+**Phase behaviour at ρ\* = 1.1, VERIFIED (session 3)** against McNeil-Watson & Wilding, J. Chem. Phys. 124, 064504
+(2006), arXiv:cond-mat/0511167, Table II. Their system is N = 256, cut at L/2 with tail corrections, the same scheme
+as ours. Linear interpolation in ε/kT of the coexistence densities:
+- **solid stable below T\* ≈ 1.79** (the solid branch reaches ρ = 1.1 between ε/kT = 0.54, ρ_s = 1.1065, and
+  0.60, ρ_s = 1.0854);
+- **solid–liquid coexistence for 1.79 < T\* < 2.47**;
+- **liquid stable above T\* ≈ 2.47** (the fluid branch reaches ρ = 1.1 between ε/kT = 0.39, ρ_f = 1.10965, and
+  0.43, ρ_f = 1.08401).
+- Their N = 108 data give 1.81 and 2.46.
+- The densities were cross-checked between two independent text extractions of the paper (HTML and `pdftotext`).
+  The pressure column was shifted in the PDF extraction, so pressures were not used.
+- My earlier guesses (1.9 and 2.6) were close but not quoted anywhere.
 
-So T\* = 1 is crystal, T\* = 2 is near or inside coexistence (the interesting case), and T\* = 3 and 4 are fluid
+So T\* = 1 is crystal, **T\* = 2 is inside coexistence** (the interesting case), and T\* = 3 and 4 are fluid
 (consistent with the reference g(r) in the PDF). An NVT box started from fcc may **superheat**, staying
 crystalline above melting, which is what extra 5's hysteresis loop shows.
 
@@ -632,7 +707,7 @@ crystalline above melting, which is what extra 5's hysteresis loop shows.
 | 6 | production | overnight `python run_all.py`: heat (24 T), melt, quench (24 T), chain (14 T). Finished OK in 4 h 41 min (see 5.6) | ✅ |
 | 7 | checks | first look (5.6), orientation-independent order (5.7), stationarity, block errors and Δ (5.8) | ✅ |
 | 8 | analysis | `plots_project.ipynb` §1–4 (hysteresis, melting, block errors, Δ, T\* = 1–4 table) and §5–8 (g(r), S(k), Debye–Waller, harmonic U(T)); see 5.8 and 5.9. Remaining options: S(k) direct vs FT of g(r); g(r) of the cooling branch | ✅ (core) |
-| 9 | report | LaTeX, Questions 1–4 | todo |
+| 9 | report | `report/project_report.tex` → `project_report.pdf` (44 pages, including the code appendix); see 5.10 | ✅ first full version |
 
 ### Tonight: how to launch
 
