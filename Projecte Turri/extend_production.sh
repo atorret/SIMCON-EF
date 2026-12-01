@@ -53,8 +53,9 @@ declare -A SYSTEMS=(
     [N192]="charmm-N-192/charmm-gui-9562196952/namd"
     [T283]="charmm-ORG/charmm-gui-9562151784/namd-TEMP-283"
     [T323]="charmm-ORG/charmm-gui-9562151784/namd-TEMP-323"
+    [COL]="charmm-Colesterol/charmm-gui-9603894252/namd"
 )
-ORDER=(N64 ORG N192 T283 T323)
+ORDER=(N64 ORG N192 T283 T323 COL)
 
 log() { echo "[$(date '+%F %T')] $*"; }
 die() { log "ERROR: $*"; exit 1; }
@@ -90,7 +91,7 @@ fi
 [ $RESUME -eq 1 ] || is_number "$TIME_NS" || die "time must be a positive number of ns, got '$TIME_NS'"
 is_number "$CHUNK_NS" || die "chunk must be a positive number of ns, got '$CHUNK_NS'"
 
-[ -n "$SYS_LIST" ] || SYS_LIST=$(ask "Systems (ORG,T283,T323,N64,N192 or all) [all]:" "all")
+[ -n "$SYS_LIST" ] || SYS_LIST=$(ask "Systems (ORG,T283,T323,N64,N192,COL or all) [all]:" "all")
 [ "$SYS_LIST" = "all" ] && SYS_LIST=$(IFS=,; echo "${ORDER[*]}")
 IFS=, read -r -a SELECTED <<< "${SYS_LIST^^}"
 for s in "${SELECTED[@]}"; do

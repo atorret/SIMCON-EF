@@ -1,0 +1,54 @@
+configuration {
+  step       260000
+  dt 1.000000e+00
+  version 2024-06-04
+}
+
+colvar {
+  name chl1_head_upper
+  x       18.124822030346
+}
+
+colvar {
+  name dmpc_head_upper
+  x       21.070404737693
+}
+
+colvar {
+  name chl1_head_lower
+  x       -18.32060790022
+}
+
+colvar {
+  name dmpc_head_lower
+  x      -20.989890198427
+}
+
+restraint {
+  configuration {
+    step 260000
+    name harmonic1
+  }
+}
+
+restraint {
+  configuration {
+    step 260000
+    name harmonic2
+  }
+}
+
+restraint {
+  configuration {
+    step 260000
+    name harmonic3
+  }
+}
+
+restraint {
+  configuration {
+    step 260000
+    name harmonic4
+  }
+}
+
