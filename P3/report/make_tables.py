@@ -31,7 +31,7 @@ for r in i:
 o.append(r"\hline\end{tabular}\end{table}")
 txt+="\n"+"\n".join(o)
 o=[r"\begin{table}[H]\centering\small",
- r"\caption{Comparison with Johnson, Zollweg and Gubbins (1993) at $T^*=2.0$ ($10^7$ cycles; their $r_c$ is $5\sigma$ to $4.27\sigma$, ours $2.5\sigma$ plus tail). The number in parentheses is the error in the last digit(s).}",
+ r"\caption{Comparison with Johnson, Zollweg and Gubbins (1993) at $T^*=2.0$ ($10^7$ cycles). Their $r_c$ is $5\sigma$ to $4.27\sigma$, ours is $2.5\sigma$ plus the tail correction. The number in parentheses is the error in the last digit(s).}",
  r"\label{tab:johnson}\begin{tabular}{cccccc}\hline",
  r"$\rho^*$ & $P^*$ (this work) & $P^*$ (Johnson) & $U^*/N$ (this work) & $U^*/N$ (Johnson) & $\Delta P/P$ (\%) \ \hline"]
 for r in d:
@@ -44,7 +44,7 @@ for r in d:
 o.append(r"\hline\end{tabular}\end{table}")
 txt+="\n"+"\n".join(o)
 o=[r"\begin{table}[H]\centering\small",
- r"\caption{Ideal-gas test at $T^*=2.0$ ($10^7$ cycles): compressibility factor $Z=P^*/(\rho^*T^*)$; $Z=1$ for an ideal gas.}",
+ r"\caption{Ideal-gas test at $T^*=2.0$ ($10^7$ cycles): compressibility factor $Z=P^*/(\rho^*T^*)$, which is $1$ for an ideal gas.}",
  r"\label{tab:ideal}\begin{tabular}{cccc}\hline $\rho^*$ & $\rho^*T^*$ & $P^*$ & $Z$ \ \hline"]
 for r in d:
     o.append(f"{r['rho']:.1f} & {2*r['rho']:.2f} & {r['P']:.4f} & {r['P']/(2*r['rho']):.3f} \\\\")
