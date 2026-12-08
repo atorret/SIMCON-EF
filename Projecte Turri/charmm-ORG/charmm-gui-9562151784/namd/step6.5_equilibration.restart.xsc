@@ -1,0 +1,3 @@
+# NAMD extended system configuration restart file
+#$LABELS step a_x a_y a_z b_x b_y b_z c_x c_y c_z o_x o_y o_z s_x s_y s_z s_u s_v s_w
+885000 62.0146711858 0 0 0 62.0146711858 0 0 0 85.5769524245 0 0 0 -0.000170413902946 -0.000170413902946 3.26401111771e-05 0 0 0

@@ -1,0 +1,203 @@
+* place dummy atoms at the center of each rings
+*
+
+set ncycles = 152
+
+read sequence POL @NCYCLES
+generate DUM warn
+
+coor set xdir    8.222 ydir   22.250 zdir  -16.022 sele segid dum .and. resi 1 end
+coor set xdir    7.008 ydir   21.110 zdir  -14.124 sele segid dum .and. resi 2 end
+coor set xdir    6.644 ydir   20.425 zdir   -9.984 sele segid dum .and. resi 3 end
+coor set xdir    7.548 ydir   21.672 zdir  -11.635 sele segid dum .and. resi 4 end
+coor set xdir  -14.804 ydir   23.282 zdir   -9.545 sele segid dum .and. resi 5 end
+coor set xdir  -14.469 ydir   23.092 zdir  -13.635 sele segid dum .and. resi 6 end
+coor set xdir  -15.459 ydir   22.771 zdir  -15.922 sele segid dum .and. resi 7 end
+coor set xdir  -15.652 ydir   22.515 zdir  -11.455 sele segid dum .and. resi 8 end
+coor set xdir   18.284 ydir  -11.736 zdir  -16.106 sele segid dum .and. resi 9 end
+coor set xdir   20.114 ydir  -11.365 zdir  -14.530 sele segid dum .and. resi 10 end
+coor set xdir   21.432 ydir  -10.819 zdir  -10.676 sele segid dum .and. resi 11 end
+coor set xdir   19.788 ydir  -11.582 zdir  -11.990 sele segid dum .and. resi 12 end
+coor set xdir  -17.860 ydir    3.046 zdir  -13.672 sele segid dum .and. resi 13 end
+coor set xdir  -16.933 ydir    2.044 zdir  -11.502 sele segid dum .and. resi 14 end
+coor set xdir  -17.361 ydir    3.181 zdir   -9.626 sele segid dum .and. resi 15 end
+coor set xdir  -17.811 ydir    1.958 zdir  -15.877 sele segid dum .and. resi 16 end
+coor set xdir    1.215 ydir  -12.971 zdir    9.822 sele segid dum .and. resi 17 end
+coor set xdir    1.637 ydir  -12.321 zdir   13.957 sele segid dum .and. resi 18 end
+coor set xdir    1.974 ydir  -10.779 zdir   15.880 sele segid dum .and. resi 19 end
+coor set xdir    1.782 ydir  -11.531 zdir   11.512 sele segid dum .and. resi 20 end
+coor set xdir   -8.426 ydir    7.703 zdir   15.817 sele segid dum .and. resi 21 end
+coor set xdir   -8.632 ydir    6.322 zdir   13.727 sele segid dum .and. resi 22 end
+coor set xdir   -8.719 ydir    5.910 zdir    9.612 sele segid dum .and. resi 23 end
+coor set xdir   -8.492 ydir    7.323 zdir   11.369 sele segid dum .and. resi 24 end
+coor set xdir    7.273 ydir  -22.931 zdir  -16.043 sele segid dum .and. resi 25 end
+coor set xdir    8.068 ydir  -24.428 zdir  -14.226 sele segid dum .and. resi 26 end
+coor set xdir    7.359 ydir  -24.176 zdir  -11.799 sele segid dum .and. resi 27 end
+coor set xdir    8.395 ydir  -25.327 zdir  -10.187 sele segid dum .and. resi 28 end
+coor set xdir  -32.947 ydir   21.621 zdir   -9.727 sele segid dum .and. resi 29 end
+coor set xdir  -31.731 ydir   22.404 zdir  -11.429 sele segid dum .and. resi 30 end
+coor set xdir  -31.349 ydir   22.328 zdir  -15.890 sele segid dum .and. resi 31 end
+coor set xdir  -32.578 ydir   21.810 zdir  -13.805 sele segid dum .and. resi 32 end
+coor set xdir   -1.327 ydir   12.340 zdir   13.814 sele segid dum .and. resi 33 end
+coor set xdir   -0.627 ydir   13.126 zdir    9.803 sele segid dum .and. resi 34 end
+coor set xdir   -1.258 ydir   13.955 zdir   11.825 sele segid dum .and. resi 35 end
+coor set xdir   -2.020 ydir   13.019 zdir   16.124 sele segid dum .and. resi 36 end
+coor set xdir  -14.837 ydir  -15.318 zdir  -14.040 sele segid dum .and. resi 37 end
+coor set xdir  -14.026 ydir  -14.449 zdir  -11.744 sele segid dum .and. resi 38 end
+coor set xdir  -13.804 ydir  -15.892 zdir  -10.028 sele segid dum .and. resi 39 end
+coor set xdir  -15.136 ydir  -13.766 zdir  -15.997 sele segid dum .and. resi 40 end
+coor set xdir  -15.632 ydir   14.827 zdir   -9.702 sele segid dum .and. resi 41 end
+coor set xdir  -14.209 ydir   15.407 zdir  -11.342 sele segid dum .and. resi 42 end
+coor set xdir  -15.192 ydir   15.292 zdir  -13.716 sele segid dum .and. resi 43 end
+coor set xdir  -13.935 ydir   15.588 zdir  -15.838 sele segid dum .and. resi 44 end
+coor set xdir  -14.383 ydir    3.023 zdir   15.961 sele segid dum .and. resi 45 end
+coor set xdir  -15.074 ydir    2.073 zdir   13.793 sele segid dum .and. resi 46 end
+coor set xdir  -15.010 ydir    1.860 zdir    9.664 sele segid dum .and. resi 47 end
+coor set xdir  -13.889 ydir    2.471 zdir   11.542 sele segid dum .and. resi 48 end
+coor set xdir   11.121 ydir  -18.734 zdir  -14.037 sele segid dum .and. resi 49 end
+coor set xdir   10.857 ydir  -19.377 zdir   -9.944 sele segid dum .and. resi 50 end
+coor set xdir   10.543 ydir  -17.964 zdir  -11.675 sele segid dum .and. resi 51 end
+coor set xdir   11.064 ydir  -17.174 zdir  -16.006 sele segid dum .and. resi 52 end
+coor set xdir   10.635 ydir  -13.529 zdir    9.630 sele segid dum .and. resi 53 end
+coor set xdir   10.234 ydir  -14.197 zdir   13.727 sele segid dum .and. resi 54 end
+coor set xdir    9.850 ydir  -13.279 zdir   16.071 sele segid dum .and. resi 55 end
+coor set xdir   10.659 ydir  -12.661 zdir   11.735 sele segid dum .and. resi 56 end
+coor set xdir  -28.717 ydir  -20.944 zdir  -13.790 sele segid dum .and. resi 57 end
+coor set xdir  -28.550 ydir  -20.968 zdir   -9.670 sele segid dum .and. resi 58 end
+coor set xdir  -29.408 ydir  -19.974 zdir  -11.526 sele segid dum .and. resi 59 end
+coor set xdir  -29.300 ydir  -20.000 zdir  -15.997 sele segid dum .and. resi 60 end
+coor set xdir   15.904 ydir   19.520 zdir  -13.856 sele segid dum .and. resi 61 end
+coor set xdir   16.127 ydir   19.131 zdir   -9.793 sele segid dum .and. resi 62 end
+coor set xdir   17.244 ydir   19.463 zdir  -11.692 sele segid dum .and. resi 63 end
+coor set xdir   16.978 ydir   19.693 zdir  -16.038 sele segid dum .and. resi 64 end
+coor set xdir   17.115 ydir   26.560 zdir  -13.900 sele segid dum .and. resi 65 end
+coor set xdir   16.307 ydir   26.866 zdir  -11.475 sele segid dum .and. resi 66 end
+coor set xdir   17.834 ydir   27.590 zdir   -9.908 sele segid dum .and. resi 67 end
+coor set xdir   15.681 ydir   26.148 zdir  -15.875 sele segid dum .and. resi 68 end
+coor set xdir    7.747 ydir   31.252 zdir  -13.740 sele segid dum .and. resi 69 end
+coor set xdir    8.015 ydir   30.014 zdir  -15.929 sele segid dum .and. resi 70 end
+coor set xdir    8.033 ydir   31.573 zdir   -9.640 sele segid dum .and. resi 71 end
+coor set xdir    8.611 ydir   30.399 zdir  -11.480 sele segid dum .and. resi 72 end
+coor set xdir  -22.178 ydir   -2.396 zdir    9.757 sele segid dum .and. resi 73 end
+coor set xdir  -21.916 ydir   -2.410 zdir   13.802 sele segid dum .and. resi 74 end
+coor set xdir  -20.812 ydir   -1.688 zdir   15.893 sele segid dum .and. resi 75 end
+coor set xdir  -20.891 ydir   -1.942 zdir   11.546 sele segid dum .and. resi 76 end
+coor set xdir   15.666 ydir   15.726 zdir   15.860 sele segid dum .and. resi 77 end
+coor set xdir   14.972 ydir   14.758 zdir   13.680 sele segid dum .and. resi 78 end
+coor set xdir   14.216 ydir   14.856 zdir    9.583 sele segid dum .and. resi 79 end
+coor set xdir   15.107 ydir   15.924 zdir   11.395 sele segid dum .and. resi 80 end
+coor set xdir   23.934 ydir    5.225 zdir   16.014 sele segid dum .and. resi 81 end
+coor set xdir   25.321 ydir    6.215 zdir   14.191 sele segid dum .and. resi 82 end
+coor set xdir   26.376 ydir    6.552 zdir   10.270 sele segid dum .and. resi 83 end
+coor set xdir   24.830 ydir    5.781 zdir   11.742 sele segid dum .and. resi 84 end
+coor set xdir   24.009 ydir   -1.029 zdir    9.959 sele segid dum .and. resi 85 end
+coor set xdir   23.304 ydir   -2.461 zdir   11.570 sele segid dum .and. resi 86 end
+coor set xdir   23.301 ydir   -3.257 zdir   15.930 sele segid dum .and. resi 87 end
+coor set xdir   23.766 ydir   -1.830 zdir   14.024 sele segid dum .and. resi 88 end
+coor set xdir   27.408 ydir   18.880 zdir  -10.574 sele segid dum .and. resi 89 end
+coor set xdir   26.929 ydir   17.149 zdir  -11.986 sele segid dum .and. resi 90 end
+coor set xdir   25.538 ydir   16.185 zdir  -16.071 sele segid dum .and. resi 91 end
+coor set xdir   26.149 ydir   17.801 zdir  -14.324 sele segid dum .and. resi 92 end
+coor set xdir  -19.022 ydir  -17.368 zdir   15.997 sele segid dum .and. resi 93 end
+coor set xdir  -20.318 ydir  -16.705 zdir   13.988 sele segid dum .and. resi 94 end
+coor set xdir  -21.186 ydir  -16.915 zdir    9.946 sele segid dum .and. resi 95 end
+coor set xdir  -20.029 ydir  -17.779 zdir   11.642 sele segid dum .and. resi 96 end
+coor set xdir   20.938 ydir  -13.387 zdir   13.990 sele segid dum .and. resi 97 end
+coor set xdir   21.554 ydir  -11.916 zdir   10.213 sele segid dum .and. resi 98 end
+coor set xdir   22.057 ydir  -13.512 zdir   11.710 sele segid dum .and. resi 99 end
+coor set xdir   21.420 ydir  -14.887 zdir   15.883 sele segid dum .and. resi 100 end
+coor set xdir  -22.922 ydir   14.242 zdir   15.971 sele segid dum .and. resi 101 end
+coor set xdir  -22.204 ydir   12.977 zdir   13.922 sele segid dum .and. resi 102 end
+coor set xdir  -21.061 ydir   12.869 zdir    9.908 sele segid dum .and. resi 103 end
+coor set xdir  -21.758 ydir   14.143 zdir   11.630 sele segid dum .and. resi 104 end
+coor set xdir   -6.609 ydir   29.917 zdir   10.109 sele segid dum .and. resi 105 end
+coor set xdir   -5.093 ydir   29.225 zdir   11.620 sele segid dum .and. resi 106 end
+coor set xdir   -4.283 ydir   28.308 zdir   15.876 sele segid dum .and. resi 107 end
+coor set xdir   -5.733 ydir   29.202 zdir   14.098 sele segid dum .and. resi 108 end
+coor set xdir   22.275 ydir   22.651 zdir    9.775 sele segid dum .and. resi 109 end
+coor set xdir   24.298 ydir   21.932 zdir   15.877 sele segid dum .and. resi 110 end
+coor set xdir   22.938 ydir   21.872 zdir   13.795 sele segid dum .and. resi 111 end
+coor set xdir   23.731 ydir   22.673 zdir   11.551 sele segid dum .and. resi 112 end
+coor set xdir  -17.999 ydir  -23.338 zdir   14.059 sele segid dum .and. resi 113 end
+coor set xdir  -19.008 ydir  -23.896 zdir   11.776 sele segid dum .and. resi 114 end
+coor set xdir  -18.394 ydir  -22.521 zdir   10.059 sele segid dum .and. resi 115 end
+coor set xdir  -18.343 ydir  -24.703 zdir   16.035 sele segid dum .and. resi 116 end
+coor set xdir   21.721 ydir  -22.708 zdir   15.921 sele segid dum .and. resi 117 end
+coor set xdir   21.320 ydir  -21.435 zdir   13.830 sele segid dum .and. resi 118 end
+coor set xdir   21.709 ydir  -22.540 zdir   11.489 sele segid dum .and. resi 119 end
+coor set xdir   21.614 ydir  -21.211 zdir    9.672 sele segid dum .and. resi 120 end
+coor set xdir  -24.856 ydir  -21.917 zdir   15.927 sele segid dum .and. resi 121 end
+coor set xdir  -25.811 ydir  -22.870 zdir   13.894 sele segid dum .and. resi 122 end
+coor set xdir  -27.218 ydir  -22.382 zdir   10.010 sele segid dum .and. resi 123 end
+coor set xdir  -25.802 ydir  -21.619 zdir   11.657 sele segid dum .and. resi 124 end
+coor set xdir   30.015 ydir   18.124 zdir    9.574 sele segid dum .and. resi 125 end
+coor set xdir   30.057 ydir   18.549 zdir   13.695 sele segid dum .and. resi 126 end
+coor set xdir   28.955 ydir   18.249 zdir   15.901 sele segid dum .and. resi 127 end
+coor set xdir   28.824 ydir   18.226 zdir   11.478 sele segid dum .and. resi 128 end
+coor set xdir   28.802 ydir   25.562 zdir   15.915 sele segid dum .and. resi 129 end
+coor set xdir   29.558 ydir   26.392 zdir   13.690 sele segid dum .and. resi 130 end
+coor set xdir   29.840 ydir   26.050 zdir    9.567 sele segid dum .and. resi 131 end
+coor set xdir   28.848 ydir   25.305 zdir   11.459 sele segid dum .and. resi 132 end
+coor set xdir   -4.302 ydir   -1.519 zdir  -13.851 sele segid dum .and. resi 133 end
+coor set xdir   -5.143 ydir   -2.386 zdir  -11.607 sele segid dum .and. resi 134 end
+coor set xdir   -5.113 ydir   -1.008 zdir   -9.843 sele segid dum .and. resi 135 end
+coor set xdir   -4.267 ydir   -2.979 zdir  -15.892 sele segid dum .and. resi 136 end
+coor set xdir    3.621 ydir   -6.013 zdir  -15.965 sele segid dum .and. resi 137 end
+coor set xdir    4.300 ydir   -5.809 zdir  -11.574 sele segid dum .and. resi 138 end
+coor set xdir    3.593 ydir   -4.922 zdir   -9.607 sele segid dum .and. resi 139 end
+coor set xdir    3.139 ydir   -5.038 zdir  -13.747 sele segid dum .and. resi 140 end
+coor set xdir   -2.969 ydir  -11.840 zdir  -15.912 sele segid dum .and. resi 141 end
+coor set xdir   -1.758 ydir  -12.569 zdir  -13.836 sele segid dum .and. resi 142 end
+coor set xdir   -1.185 ydir  -12.695 zdir   -9.733 sele segid dum .and. resi 143 end
+coor set xdir   -2.593 ydir  -12.212 zdir  -11.451 sele segid dum .and. resi 144 end
+coor set xdir  -10.525 ydir   -9.975 zdir   -9.756 sele segid dum .and. resi 145 end
+coor set xdir  -10.474 ydir   -9.108 zdir  -16.082 sele segid dum .and. resi 146 end
+coor set xdir  -10.063 ydir   -8.863 zdir  -13.681 sele segid dum .and. resi 147 end
+coor set xdir  -10.957 ydir  -10.471 zdir  -11.913 sele segid dum .and. resi 148 end
+coor set xdir   12.642 ydir    6.675 zdir  -13.603 sele segid dum .and. resi 149 end
+coor set xdir   11.410 ydir    6.196 zdir  -11.389 sele segid dum .and. resi 150 end
+coor set xdir   12.256 ydir    7.022 zdir   -9.464 sele segid dum .and. resi 151 end
+coor set xdir   11.603 ydir    6.151 zdir  -15.852 sele segid dum .and. resi 152 end
+
+scalar wmain set 0
+scalar wmain set 1.0 sele segid MEMB .and. resi 95 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 106 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 90 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 84 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 6 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 8 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 94 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 126 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 9 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 88 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 89 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 12 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 87 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 15 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 121 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 99 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 116 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 117 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 24 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 26 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 29 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 32 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 114 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 36 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 38 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 41 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 44 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 51 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 52 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 55 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 58 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 60 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 62 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 66 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 67 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 72 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 73 end
+scalar wmain set 1.0 sele segid MEMB .and. resi 74 end
+
+return
+

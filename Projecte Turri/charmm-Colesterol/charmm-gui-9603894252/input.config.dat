@@ -1,0 +1,1 @@
+{"systype":"bilayer","dimensions":["60.3696944","60.3696944","96.52","90.0","90.0","90.0"],"input":["namd"],"forcefield":{"type":"c36m","files":["default"],"custom":[]},"hmr":false}
