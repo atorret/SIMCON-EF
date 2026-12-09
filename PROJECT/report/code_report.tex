@@ -1,0 +1,641 @@
+\documentclass[a4paper,11pt]{article}
+
+% --- ENCODING & LANGUAGE ---
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+% --- GEOMETRY ---
+\usepackage[margin=2.5cm]{geometry}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.7em}
+
+% --- GRAPHICS, MATH, TABLES ---
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath, amssymb}
+\usepackage{siunitx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, shapes.symbols, fit, calc, backgrounds}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black,
+            pdftitle={Project: Monte Carlo simulation of solid Ar - code report}}
+\usepackage[capitalise]{cleveref}
+
+% --- HEADER (same as the practices) ---
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\includegraphics[height=1cm]{images/upc.png}}
+\rhead{\includegraphics[height=1cm]{images/ef.png}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{40pt}
+
+% --- CODE STYLE (as in the practices) ---
+\definecolor{codebg}{rgb}{0.96,0.96,0.96}
+\definecolor{codekw}{rgb}{0.10,0.20,0.85}
+\definecolor{codestr}{rgb}{0.75,0.10,0.10}
+\definecolor{codecom}{rgb}{0.10,0.55,0.10}
+\definecolor{termbg}{rgb}{0.15,0.15,0.15}
+\lstdefinestyle{fortran}{
+  language={[95]Fortran}, backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\scriptsize, keywordstyle=\color{codekw},
+  commentstyle=\color{codecom}, stringstyle=\color{codestr},
+  morekeywords={real,integer,logical,character,allocatable,parameter,intent,kind,anint,floor,inquire,cycle,complex,where,aimag,cmplx},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=10pt,
+  frame=lines, rulecolor=\color{gray!40}, breaklines=true, showstringspaces=false, tabsize=4,
+  xleftmargin=1.5em, framexleftmargin=0.5em}
+\lstdefinestyle{python}{style=fortran, language=Python, morekeywords={True,False,None,with,as}}
+\lstdefinestyle{terminal}{backgroundcolor=\color{termbg}, basicstyle=\ttfamily\scriptsize\color{white},
+  frame=lines, rulecolor=\color{black}, numbers=none, breaklines=true, showstringspaces=false}
+
+% excerpt of mcsolid.f90 with its real line numbers: \fcode{first}{last}
+\newcommand{\fcode}[2]{\lstinputlisting[style=fortran, firstline=#1, lastline=#2, firstnumber=#1]{../simulation/mcsolid.f90}}
+\newcommand{\pycode}[3]{\lstinputlisting[style=python, firstline=#2, lastline=#3, firstnumber=#2]{../simulation/#1}}
+\newcommand{\f}[1]{\texttt{#1}}
+\newcommand{\Ts}{{T^*}}
+\newcommand{\rs}{{\rho^*}}
+\newcommand{\avg}[1]{\langle #1\rangle}
+
+% --- DIAGRAM STYLES ---
+% blue: code of Practice 3 (unchanged); orange: new for this project; grey dashed: files
+% strong fills + coloured borders so the categories are easy to tell apart
+\definecolor{p3fill}{HTML}{9ECAE9}\definecolor{p3line}{HTML}{1F5A96}
+\definecolor{newfill}{HTML}{FDB863}\definecolor{newline}{HTML}{B35806}
+\definecolor{filefill}{HTML}{D9D9D9}\definecolor{fileline}{HTML}{4D4D4D}
+\tikzset{
+  base/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, inner sep=4pt, minimum height=7mm},
+  p3/.style={base, fill=p3fill, draw=p3line, line width=0.9pt},
+  new/.style={base, fill=newfill, draw=newline, line width=0.9pt},
+  file/.style={draw=fileline, dashed, align=center, font=\footnotesize\ttfamily, inner sep=3pt, fill=filefill,
+               tape, tape bend top=none},
+  dec/.style={draw, diamond, aspect=2.4, align=center, font=\footnotesize, inner sep=1pt, fill=white},
+  term/.style={draw, rounded corners=8pt, align=center, font=\footnotesize, inner sep=4pt, fill=gray!20},
+  arr/.style={-{Stealth[length=2mm]}, semithick},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt},
+}
+\newcommand{\legend}{%
+  \begin{tikzpicture}[baseline]
+    \node[p3, minimum height=5mm, minimum width=8mm] (a) {};
+    \node[right=1mm of a, font=\footnotesize] (ta) {from Practice 3 (unchanged)};
+    \node[new, minimum height=5mm, minimum width=8mm, right=5mm of ta] (b) {};
+    \node[right=1mm of b, font=\footnotesize] (tb) {new in this project};
+    \node[file, right=5mm of tb, minimum height=5mm, minimum width=8mm] (c) {};
+    \node[right=1mm of c, font=\footnotesize] {file};
+  \end{tikzpicture}}
+
+\begin{document}
+
+% ================= COVER =================
+\pagenumbering{gobble}
+\thispagestyle{empty}
+\begin{center}
+\vspace*{2.5cm}
+\includegraphics[width=3.5cm]{images/upc.png}\\[2.5cm]
+{\large\textbf{Physics Engineering}}\\[0.4cm]
+{\Large\textbf{Computer Simulation of Condensed Matter}}
+\vspace{2.5cm}
+\hrule
+\vspace{6mm}
+{\huge\bfseries Project: Monte Carlo Simulation of Solid Argon\par}
+\vspace{3mm}
+{\Large Code report: structure of \texttt{mcsolid.f90}\par}
+\vspace{6mm}
+\hrule
+\vspace{8mm}
+{\large\textbf{Víctor Sender, Leo Vidal}}\\[2mm]
+{\large\textbf{December 2026}}
+\end{center}
+
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\tableofcontents
+
+% =====================================================================
+\section{Overview}
+% =====================================================================
+
+\f{mcsolid.f90} is a single Fortran program (one main program and 12 subroutines, 689 lines) that runs one
+Monte Carlo $(N,V,T)$ simulation of Lennard-Jones atoms at one temperature. It is built from our Practice 3
+code \f{mcnvt.f90}: the Metropolis engine is unchanged, and the solid-state parts are new. This report
+breaks it down block by block: for each part, a workflow diagram, the actual code (with the line numbers of
+the file, version of commit \f{703e4dc}) and what it does. The diagrams use the same colours everywhere:
+
+\begin{center}\legend\end{center}
+
+\Cref{fig:dataflow} shows what goes in and what comes out of one run.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[file, minimum width=30mm] (inp) at (0, 0.8) {mc-solid.data\\[-1pt]\normalfont\scriptsize run parameters};
+  \node[file, minimum width=30mm] (old) at (0,-0.8) {oldconf.data\\[-1pt]\normalfont\scriptsize only if istart = 1};
+  \node[new, minimum width=26mm, minimum height=24mm, font=\small\ttfamily] (prog) at (4.4,0) {mcsolid.exe};
+  \foreach \y/\t [count=\i] in {2.0/equil-mc\_T*.dat, 1.2/energy-mc\_T*.dat\quad pressure-mc\_T*.dat,
+                                0.4/rdf-mc\_T*.dat\quad sk-mc\_T*.dat, -0.4/bragg-mc\_T*.dat\quad order-mc\_T*.dat,
+                                -1.2/mc-summary.dat, -2.0/newconf.data}
+    \node[file, anchor=west, minimum width=62mm] (o\i) at (7.6,\y) {\t};
+  \draw[arr] (inp.east) -- (prog.west |- inp.east);
+  \draw[arr] (old.east) -- (prog.west |- old.east);
+  \foreach \i in {1,...,6} \draw[arr] (prog.east) -- (o\i.west);
+\end{tikzpicture}
+\caption{Inputs and outputs of one run. \f{T*} in the file names is the temperature in format \f{f4.2}
+(e.g.\ \f{rdf-mc\_T1.00.dat}). \f{newconf.data} can be copied as \f{oldconf.data} to start the next run.}
+\label{fig:dataflow}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Input file \f{mc-solid.data} (one line each) and output files.}
+\label{tab:files}
+\begin{tabularx}{\linewidth}{>{\ttfamily\raggedright\arraybackslash}p{4.1cm}X}
+\toprule
+\multicolumn{2}{l}{\textbf{Input} (example for $\Ts=1$)} \\
+\midrule
+20000000 500 5000000 & \f{ncycl} (production moves), \f{nsamp} (moves between $U$, $P$, $g(r)$ samples), \f{nequil} (equilibration moves) \\
+500 & \f{natoms} $N$ (must be $4n^3$) \\
+1.0000d0 & \f{tref} $\Ts$ \\
+3.405d0,119.8d0 & \f{sigma} (\si{\angstrom}, only to write/read positions in \si{\angstrom}), \f{epsil} ($\varepsilon/k_B$ in \si{\kelvin}; read but not used, everything runs in reduced units) \\
+0.1d0 & \f{deltax} initial $\Delta^*$ \\
+1.1d0 & \f{rho} $\rs$ \\
+10002 & \f{iseed} random seed \\
+5000 20.0d0 & \f{nsampk} (moves between $S(k)$ samples), \f{kmax} ($k$ cut-off) \\
+0 & \f{istart}: 0 perfect fcc lattice, 1 read \f{oldconf.data} \\
+\midrule
+\multicolumn{2}{l}{\textbf{Outputs}} \\
+\midrule
+equil-mc\_T*.dat & equilibration log every \f{nsampk} moves: move, $U^*/N$, $\Phi$, $\Delta^*$, acceptance \\
+energy-, pressure-mc\_T*.dat & production series of $U^*/N$ and $P^*$, every \f{nsamp} moves \\
+rdf-mc\_T*.dat & $r^*$, $g(r)$ \\
+sk-mc\_T*.dat & $k^*$, $S(k)$, number of $\mathbf k$ vectors of the shell (also \f{sk-lattice.dat} / \f{sk-initial.dat} for the start) \\
+bragg-mc\_T*.dat & per fcc family: $h^2{+}k^2{+}l^2$, $G^*$, $S(\mathbf G)/N$, $\sigma$, error, number of vectors \\
+order-mc\_T*.dat & production series of the order parameter $\Phi$ \\
+mc-summary.dat & one line per run: parameters, final $\Delta$, acceptance, $U$, $P$, $\Phi$ with $\sigma$ and errors (\emph{appended}) \\
+newconf.data & final positions (\si{\angstrom}) and box length \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Structure of the program}
+% =====================================================================
+
+The main program is divided into numbered blocks (the same numbers appear as comments in the code).
+\Cref{fig:main} is its workflow, and \cref{fig:calls} shows which subroutine calls which.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[term] (start) {start};
+  \node[new, below=of start, text width=78mm] (b2) {\textbf{2. Read input} (\f{mc-solid.data}), set the random seed,
+        \textbf{check the input} (stop with an error if inconsistent) \hfill l.\,74--97};
+  \node[dec, below=of b2] (ist) {\f{istart}?};
+  \node[new, below left=5mm and 4mm of ist, text width=33mm] (fcc) {\textbf{3.} \f{fcc\_lattice}\\perfect crystal};
+  \node[new, below right=5mm and 4mm of ist, text width=33mm] (rc) {\textbf{3.} \f{read\_conf}\\saved configuration};
+  \node[new, below=17mm of ist, text width=78mm] (b4) {\textbf{4b.} \f{kvectors}: list of $\mathbf k$ vectors, shells and Bragg families;
+        $S(k)$ and $\Phi$ of the initial configuration \hfill l.\,115--150};
+  \node[p3, below=of b4, text width=78mm] (setup) {\textbf{Set-up}: $r_c$, tail corrections, $g(r)$ bins, initial energy
+        \f{epot} (\f{energy}), open output files \hfill l.\,152--184};
+  \node[p3, below=of setup, text width=78mm, line width=1pt] (loop) {\textbf{5. MC loop}, $\f{icycl}=1\ldots\f{nequil}+\f{ncycl}$:
+        one trial move each, equilibration then production (\cref{fig:loop}) \hfill l.\,189--234};
+  \node[p3, below=of loop, text width=78mm] (b6) {\textbf{6. Analysis}: averages and block errors (\f{stats}); write
+        summary, $S(k)$, Bragg peaks, $g(r)$, final configuration \hfill l.\,240--296};
+  \node[term, below=of b6] (end) {end};
+  \draw[arr] (start) -- (b2);
+  \draw[arr] (b2) -- (ist);
+  \draw[arr] (ist) -| node[lab, pos=0.2, above] {0} (fcc);
+  \draw[arr] (ist) -| node[lab, pos=0.2, above] {1} (rc);
+  \draw[arr] (fcc) |- ($(b4.north)+(0,2.5mm)$) -- (b4);
+  \draw[arr] (rc) |- ($(b4.north)+(0,2.5mm)$) -- (b4);
+  \draw[arr] (b4) -- (setup);
+  \draw[arr] (setup) -- (loop);
+  \draw[arr] (loop) -- (b6);
+  \draw[arr] (b6) -- (end);
+\end{tikzpicture}
+\caption{Workflow of the main program, with the line numbers of each block in \f{mcsolid.f90}.}
+\label{fig:main}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=2.2mm and 9mm, every node/.append style={font=\footnotesize\ttfamily}]
+  \node[base, fill=gray!20, minimum height=30mm, text width=18mm] (main) {mcsolid\\(main)};
+  \node[new, right=12mm of main, yshift=36mm, text width=24mm] (c1) {fcc\_lattice};
+  \node[new, below=of c1, text width=24mm] (c2) {read\_conf};
+  \node[new, below=of c2, text width=24mm] (c3) {kvectors};
+  \node[new, below=of c3, text width=24mm] (c4) {sample\_sk};
+  \node[new, below=of c4, text width=24mm] (c5) {write\_sk};
+  \node[p3, below=of c5, text width=24mm] (c6) {energy};
+  \node[p3, below=of c6, text width=24mm] (c7) {mcmove};
+  \node[p3, below=of c7, text width=24mm] (c8) {sample};
+  \node[p3, below=of c8, text width=24mm] (c9) {stats};
+  \node[p3, right=of c2, text width=14mm] (pbc) {pbc};
+  \node[p3, right=of c7, text width=14mm] (eneri) {eneri};
+  \node[p3, right=22mm of c6, text width=14mm] (lj) {lj};
+  \foreach \c in {c1,c2,c3,c4,c5,c6,c7,c8,c9} \draw[arr] (main.east) -- (\c.west);
+  \draw[arr] (c2) -- (pbc);
+  \draw[arr] (c7) -- (eneri);
+  \draw[arr] (c6.east) -- (lj.west);
+  \draw[arr] (eneri.north) -- (lj.south);
+  \draw[arr] (c8.east) -| ($(lj.south)+(5mm,0)$);
+  \node[right=4mm of lj, align=left, font=\scriptsize\rmfamily, text width=40mm] {pair energy and virial with
+        the minimum image; the only place where the potential is evaluated};
+\end{tikzpicture}
+\caption{Call tree. \f{lj} is called by \f{energy} (initial energy), \f{eneri} (every trial move) and \f{sample}
+(every measurement).}
+\label{fig:calls}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Subroutines.}
+\label{tab:subs}
+\begin{tabularx}{\linewidth}{>{\ttfamily}lX>{\centering\arraybackslash}p{1.6cm}}
+\toprule
+\normalfont Subroutine & What it does & Origin \\
+\midrule
+fcc\_lattice & builds the perfect fcc crystal, sets $L$ and the number of cells & new \\
+read\_conf & reads a saved configuration (restart) and checks its box length & new \\
+kvectors & lists the box $\mathbf k$ vectors, their shell, and tags the fcc Bragg vectors & new \\
+sample\_sk & $S(k)$ per shell, $S(\mathbf G)$ per Bragg family and $\Phi$ of the current configuration & new \\
+write\_sk & writes the shell-averaged $S(k)$ & new \\
+energy & total potential energy (initial configuration) & P3 \\
+eneri & energy of one atom with all the others & P3 \\
+lj & LJ pair energy and virial with minimum image and cut-off & P3 \\
+mcmove & one Metropolis trial move & P3 \\
+sample & $U$, $P$ (virial) and the $g(r)$ histogram & P3 \\
+pbc & puts all atoms inside the box & P3 \\
+stats & mean, standard deviation and block error of a series & P3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Main variables of the program (reduced units).}
+\label{tab:vars}
+\begin{tabularx}{\linewidth}{>{\ttfamily\raggedright\arraybackslash}p{3.6cm}X}
+\toprule
+\normalfont Variable & Meaning \\
+\midrule
+r(3,natoms) & positions, inside $[0,L)$ \\
+boxlength, rc & box length $L$, cut-off $r_c=\min(5,L/2)$ \\
+epot & \emph{running} total energy (without tail), updated after every accepted move \\
+deltax & trial step $\Delta$ \\
+nacc, natt & accepted and attempted moves (reset at each $\Delta$ adjustment and at the end of the equilibration) \\
+icycl & move counter; \f{nequil}, \f{ncycl}: equilibration and production moves \\
+nsamp, nsampk, nadjust & sampling intervals (moves) of $U$/$P$/$g(r)$, of $S(k)$/$\Phi$, and of the $\Delta$ adjustment ($100N$) \\
+kv, kn2, km2 & $\mathbf k$ vectors (integers $\mathbf n$), their shell $|\mathbf n|^2$, and their Bragg family $h^2{+}k^2{+}l^2$ (0 if not Bragg) \\
+nvec\_n2, nvec\_m2 & number of vectors per shell and per Bragg family \\
+sk\_now, skacc & $S(k)$ per shell (current sample) and its sum over samples \\
+sfam\_series, phiseries & $S(\mathbf G)/N$ per family and $\Phi$ for every sample (for the block errors) \\
+useries, pseries, g & series of $U$ and $P$, and the $g(r)$ histogram \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Block by block}
+% =====================================================================
+
+\subsection{Input, random seed and checks (block 2)}
+
+\fcode{74}{97}
+
+\begin{itemize}
+  \item The input is read in the order of \cref{tab:files}. \f{nsampk}, \f{kmax} and \f{istart} are new with respect to P3.
+  \item \textbf{Reproducibility} (l.\,87--90): the random generator is seeded from \f{iseed}, so the same input gives exactly
+        the same run. Each run of a scan gets its own seed.
+  \item \textbf{Fail loudly} (l.\,92--97): an inconsistent input stops the program with a message instead of producing wrong
+        results. For example, the sampling interval of $S(k)$ must divide the run length and the adjustment interval
+        $100N$. (Note: \f{stop 'ERROR...'} still exits with code 0, so the driver script detects a failed run by the
+        absence of the final output line.)
+\end{itemize}
+
+\subsection{Initial configuration (block 3)}
+
+\paragraph{\f{fcc\_lattice}.} An fcc lattice is four simple-cubic lattices shifted by the basis vectors $\mathbf b_m$. The atoms are
+placed cell by cell: $\mathbf r=a\,[(i_x,i_y,i_z)+\mathbf b_m]$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm]
+  \node[new, text width=36mm] (a1) {$n=\mathrm{nint}((N/4)^{1/3})$\\stop if $N\ne4n^3$};
+  \node[new, right=of a1, text width=30mm] (a2) {$a=(4/\rs)^{1/3}$\\$L=n\,a$};
+  \node[new, right=of a2, text width=50mm] (a3) {loop $i_x,i_y,i_z=0..n{-}1$, $m=1..4$:\\$\mathbf r_i=a\,[(i_x,i_y,i_z)+\mathbf b_m]$};
+  \draw[arr] (a1) -- (a2);
+  \draw[arr] (a2) -- (a3);
+\end{tikzpicture}
+\caption{\f{fcc\_lattice}. With $N=500$: $n=5$, $a=1.5378$, $L=7.6888$.}
+\end{figure}
+
+\fcode{314}{339}
+
+The box must contain a whole number of cells, otherwise the crystal would not match itself through the periodic
+boundaries. That is why $N$ must be $4n^3$ (108, 256, 500, 864\ldots).
+
+\paragraph{\f{read\_conf}.} Reads \f{oldconf.data} (positions and box in \si{\angstrom}, the format of \f{newconf.data}), converts to
+reduced units and checks that the box matches $N$ and $\rs$ of this run:
+
+\fcode{372}{377}
+
+\subsection{Wave vectors and Bragg families (block 4b)}
+
+$S(\mathbf k)$ is only meaningful for vectors compatible with the periodic box, $\mathbf k=\frac{2\pi}{L}\mathbf n$ with integer $\mathbf n$.
+\f{kvectors} lists all of them inside the sphere $|\mathbf k|\le k_{\max}$ and classifies them (\cref{fig:kvec}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 8mm]
+  \node[new, text width=38mm] (l) {loop over $\mathbf n=(n_x,n_y,n_z)$\\$|n_i|\le n_{\max}=\lfloor k_{\max}/\Delta k\rfloor$};
+  \node[dec, right=of l] (d1) {$\mathbf n=0$ or\\$|\mathbf n|>n_{\max}$?};
+  \node[dec, below=of d1] (d2) {in the other\\half space?};
+  \node[new, below=of d2, text width=42mm] (s) {store $\mathbf n$, shell $\f{kn2}=|\mathbf n|^2$};
+  \node[dec, below=of s] (d3) {$\mathbf n=n(h,k,l)$, $h,k,l$\\all odd or all even?};
+  \node[new, below left=6mm and -6mm of d3, text width=34mm] (y) {Bragg: $\f{km2}=h^2{+}k^2{+}l^2$};
+  \node[new, below right=6mm and -6mm of d3, text width=26mm] (n) {$\f{km2}=0$};
+  \node[base, right=14mm of d1] (skip) {skip};
+  \draw[arr] (l) -- (d1);
+  \draw[arr] (d1) -- node[lab, above] {yes} (skip);
+  \draw[arr] (d2) -| node[lab, above, pos=0.25] {yes} (skip);
+  \draw[arr] (d1) -- node[lab, right] {no} (d2);
+  \draw[arr] (d2) -- node[lab, right] {no} (s);
+  \draw[arr] (s) -- (d3);
+  \draw[arr] (d3) -| node[lab, above, pos=0.2] {yes} (y);
+  \draw[arr] (d3) -| node[lab, above, pos=0.2] {no} (n);
+\end{tikzpicture}
+\caption{\f{kvectors}. Only half of $\mathbf k$-space is kept because $S(-\mathbf k)=S(\mathbf k)$. With $k_{\max}=20$: $n_{\max}=24$ and
+28\,888 vectors.}
+\label{fig:kvec}
+\end{figure}
+
+\fcode{397}{415}
+
+The fcc reciprocal lattice is $\mathbf G=\frac{2\pi}{a}(h,k,l)$ with $h,k,l$ all odd or all even. Since $L=na$, in box units
+$\mathbf n=n\,(h,k,l)$ (l.\,409--411). Back in the main program, the vectors are counted per shell and per family, with a check that
+the four (111) vectors needed for $\Phi$ are present:
+
+\fcode{122}{130}
+
+\subsection{Set-up before the loop}
+
+\fcode{152}{162}
+
+The cut-off, the tail corrections (constant at fixed $\rho$, so computed once), the $g(r)$ bin width (200 bins up to $L/2$),
+and the initial energy \f{epot}. \f{epot} is then kept up to date by \f{mcmove}, so the energy never has to be recomputed
+from scratch inside the loop.
+
+\subsection{The Monte Carlo loop (block 5)}
+
+One iteration is one trial move. The first \f{nequil} moves are the equilibration (tune $\Delta$, no averages) and the next
+\f{ncycl} are the production (sampling). \Cref{fig:loop} is the workflow and \cref{tab:freq} the schedule.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[font=\footnotesize] (top) at (0,1.3) {\f{icycl} $=1\ldots\f{nequil}+\f{ncycl}$};
+  \node[p3, text width=62mm] (mv) at (0,0) {\f{mcmove}: one Metropolis trial move (\cref{fig:mcmove})};
+  \node[dec] (eq) at (0,-1.6) {$\f{icycl}\le\f{nequil}$?};
+  \node[new, text width=52mm] (e1) at (-3.6,-3.5) {every \f{nsampk} moves: \f{sample\_sk} $\to\Phi$;\\write $U$, $\Phi$, $\Delta$, acceptance to the log};
+  \node[p3, text width=52mm] (e2) at (-3.6,-5.2) {every \f{nadjust} $=100N$ moves:\\$\Delta\leftarrow\Delta\cdot\min(\max(\frac{a}{0.5},0.5),1.5)$, reset counters};
+  \node[p3, text width=52mm] (p1) at (3.6,-3.5) {every \f{nsamp} moves: \f{sample}\\$U$, $P$, $g(r)$ histogram};
+  \node[new, text width=52mm] (p2) at (3.6,-5.2) {every \f{nsampk} moves: \f{sample\_sk}\\accumulate $S(k)$, store $S(\mathbf G)/N$, $\Phi$};
+  \node[base] (nx) at (0,-6.8) {next \f{icycl}};
+  \draw[arr] (top) -- (mv);
+  \draw[arr] (mv) -- (eq);
+  \draw[arr] (eq.west) -| node[lab, above, pos=0.25] {yes: equilibration} (e1.north);
+  \draw[arr] (eq.east) -| node[lab, above, pos=0.25] {no: production} (p1.north);
+  \draw[arr] (e1) -- (e2);
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (e2.south) |- (nx.west);
+  \draw[arr] (p2.south) |- (nx.east);
+  \draw[arr] (nx.south) -- ++(0,-0.4) -- ++(-6.9,0) |- (mv.west);
+\end{tikzpicture}
+\caption{Workflow of the MC loop. Blue boxes are the P3 loop; orange boxes are the additions.}
+\label{fig:loop}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{What happens and how often, for the runs of the project ($N=500$, so 1 sweep = 500 moves).}
+\label{tab:freq}
+\begin{tabular}{llcc}
+\toprule
+Action & Phase & Interval (moves) & Interval (sweeps) \\
+\midrule
+trial move (\f{mcmove}) & both & 1 & 1/500 \\
+equilibration log (\f{sample\_sk}, $\Phi$) & equilibration & \f{nsampk} = 5000 & 10 \\
+adjust $\Delta$ & equilibration & \f{nadjust} = 50\,000 & 100 \\
+$U$, $P$, $g(r)$ (\f{sample}) & production & \f{nsamp} = 500 & 1 \\
+$S(k)$, $S(\mathbf G)$, $\Phi$ (\f{sample\_sk}) & production & \f{nsampk} = 5000 & 10 \\
+\midrule
+length & equilibration & \f{nequil} = $5\times10^6$ & $10^4$ \\
+length & production & \f{ncycl} = $2\times10^7$ & $4\times10^4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\fcode{189}{234}
+
+Details worth noting:
+\begin{itemize}
+  \item The log line (l.\,204) is written \emph{before} the adjustment of $\Delta$ (l.\,207--213), so it reports the acceptance
+        produced by the $\Delta$ that was in use.
+  \item The factor is clamped to $[0.5,1.5]$ so that $\Delta$ cannot jump wildly, and $\Delta$ itself is kept in $[0.01,L/2]$ (l.\,210).
+  \item At the last equilibration move the counters are reset (l.\,214--217), so the acceptance printed at the end belongs to the
+        production only, which runs with $\Delta$ frozen.
+  \item In production, the samples are indexed by \f{icycl}$-$\f{nequil}, the move number within the production.
+\end{itemize}
+
+\subsection{The Metropolis move: \texttt{mcmove}}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4.5mm and 8mm]
+  \node[p3, text width=58mm] (a) {pick an atom $i$ at random};
+  \node[p3, below=of a, text width=58mm] (b) {$e_{\text{old}}=\f{eneri}(i,\mathbf r_i)$};
+  \node[p3, below=of b, text width=58mm] (c) {$\mathbf r_{\text{new}}=\mathbf r_i+\Delta(\boldsymbol\xi-\tfrac12)$, wrapped into $[0,L)$};
+  \node[p3, below=of c, text width=58mm] (d) {$e_{\text{new}}=\f{eneri}(i,\mathbf r_{\text{new}})$, $\;\Delta U=e_{\text{new}}-e_{\text{old}}$};
+  \node[dec, below=of d] (e) {$\Delta U\le0$ or\\$\xi<e^{-\Delta U/\Ts}$?};
+  \node[p3, below left=6mm and -2mm of e, text width=40mm] (f) {accept: $\mathbf r_i\leftarrow\mathbf r_{\text{new}}$\\$\f{epot}\mathrel{+}=\Delta U$, $\f{nacc}\mathrel{+}=1$};
+  \node[p3, below right=6mm and -2mm of e, text width=40mm] (g) {reject: keep $\mathbf r_i$\\(old state counted again)};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (d);
+  \draw[arr] (d) -- (e);
+  \draw[arr] (e) -| node[lab, above, pos=0.2] {yes} (f);
+  \draw[arr] (e) -| node[lab, above, pos=0.2] {no} (g);
+\end{tikzpicture}
+\caption{\f{mcmove}. Only the interactions of atom $i$ change, so one move costs $2(N-1)$ pair evaluations instead of $N(N-1)/2$.}
+\label{fig:mcmove}
+\end{figure}
+
+\fcode{576}{600}
+
+The random atom index is clamped to $N$ (l.\,578) in case the random number is exactly 1 after rounding. The displacement of each
+coordinate is uniform in $[-\Delta/2,\Delta/2]$, which makes the proposal symmetric (required by detailed balance).
+
+\subsection{Pair interaction: \texttt{lj}, \texttt{eneri}, \texttt{energy}}
+
+\f{lj} is the only routine that evaluates the potential. It applies the minimum-image convention (l.\,548) and the cut-off
+(l.\,553), and returns the pair energy, the virial $\mathbf r_{ij}\cdot\mathbf F_{ij}$ (for the pressure) and the distance (for $g(r)$):
+
+\fcode{543}{559}
+
+\f{eneri} sums \f{lj} over all $j\ne i$ (energy of one atom), and \f{energy} sums it over all pairs (used once, for the
+initial \f{epot}).
+
+\subsection{Measuring $U$, $P$ and $g(r)$: \texttt{sample}}
+
+\fcode{618}{645}
+
+\begin{itemize}
+  \item One double loop over pairs gives three things at once: the energy, the virial and the $g(r)$ histogram. Each pair adds
+        2 to its bin (it counts for both atoms).
+  \item \textbf{Safety check} (l.\,633--636): the energy recomputed from scratch is compared with the running \f{epot} kept by
+        \f{mcmove}. A difference would reveal a bug in the move or the accumulation of round-off; \f{epot} is then reset to
+        the exact value.
+  \item $U/N$ and $P$ include the tail corrections; $P=\rho T+\text{virial}/3V+P_{\text{tail}}$.
+\end{itemize}
+
+\subsection{Structure factor: \texttt{sample\_sk}}
+
+Computing $\rho(\mathbf k)=\sum_je^{i\mathbf k\cdot\mathbf r_j}$ directly for all 28\,888 vectors and 500 atoms would need
+$1.4\times10^7$ complex exponentials per sample. Because $\mathbf k=\Delta k\,(n_x,n_y,n_z)$, the exponential factorises,
+\begin{equation*}
+  e^{i\mathbf k\cdot\mathbf r_j}=e^{in_x\Delta k\,x_j}\;e^{in_y\Delta k\,y_j}\;e^{in_z\Delta k\,z_j},
+\end{equation*}
+so the code first tabulates the one-dimensional factors (\f{ex}, \f{ey}, \f{ez}: $3\times49\times500=73\,500$ exponentials) and then
+only multiplies them. One sample then costs about the same as one sweep, which is why $S(k)$ is measured every 10 sweeps.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 7mm]
+  \node[new, text width=34mm] (a) {tabulate $e^{in\Delta k\,x_j}$, $y_j$, $z_j$\\for $|n|\le n_{\max}$, all atoms};
+  \node[new, right=of a, text width=44mm] (b) {for each $\mathbf k$: $\rho(\mathbf k)=\sum_j$ \f{ex}$\cdot$\f{ey}$\cdot$\f{ez}\\$S=|\rho|^2/N$};
+  \node[new, right=of b, text width=40mm] (c) {add $S$ to its shell; if Bragg, to its family; if (111), $|\rho|/N$ to $\Phi$};
+  \node[new, below=of b, text width=60mm] (d) {divide by the number of vectors per shell / family (4 for $\Phi$)};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) |- (d);
+\end{tikzpicture}
+\caption{\f{sample\_sk}.}
+\end{figure}
+
+\fcode{440}{460}
+
+\subsection{Results (block 6) and \texttt{stats}}
+
+After the loop, \f{stats} computes for each series the mean, the standard deviation $\sigma$ of the samples, and the error of
+the mean from \f{nblocks} = 10 block averages (consecutive samples are correlated, so $\sigma/\sqrt M$ would underestimate it):
+
+\fcode{675}{688}
+
+Then the program writes the files of \cref{tab:files}. The normalisation of $g(r)$ divides the histogram by the number of pairs
+an ideal gas would put in each shell:
+
+\fcode{280}{288}
+
+\f{mc-summary.dat} is opened in \emph{append} mode (one line per run). This is convenient for scans in a single folder, but a
+rerun in the same folder adds a second line. That is why the driver script runs every simulation in a fresh folder.
+
+% =====================================================================
+\section{Around the program: driver and analysis}
+% =====================================================================
+
+The 63 runs of the project (heating, melting, quench and cooling chain) were launched by the Python script \f{run\_all.py},
+and analysed with three Python modules and the notebook. \Cref{fig:pipeline} shows the whole chain.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[file, text width=24mm] (data) at (0,0) {run parameters\\[-1pt]\normalfont\scriptsize (in run\_all.py)};
+  \node[new, text width=27mm] (drv) at (3.6,0) {\f{run\_all.py}\\63 runs in parallel};
+  \node[new, text width=24mm] (exe) at (7.0,0) {\f{mcsolid.exe}\\one per run};
+  \node[file, text width=27mm] (runs) at (10.6,0) {runs/<scan>/T*/\\[-1pt]\normalfont\scriptsize output files};
+  \node[new, text width=36mm] (ana) at (10.6,-2.1) {\f{analysis/}\\\f{order.py}, \f{stats.py}, \f{crystal.py}};
+  \node[new, text width=33mm] (nb) at (5.8,-2.1) {\f{plots\_project.ipynb}\\figures and tables};
+  \node[file, text width=30mm] (rep) at (1.4,-2.1) {figures/*.pdf\\project\_report.tex};
+  \node[base, fill=gray!8, text width=36mm] (chk) at (10.6,-3.7) {\f{checks/}: independent tests of each piece};
+  \draw[arr] (data) -- (drv);
+  \draw[arr] (drv) -- (exe);
+  \draw[arr] (exe) -- (runs);
+  \draw[arr] (runs) -- (ana);
+  \draw[arr] (runs.south west) -- (nb.north east);
+  \draw[arr] (ana) -- (nb);
+  \draw[arr] (nb) -- (rep);
+  \draw[arr, dashed] (chk) -- (ana);
+\end{tikzpicture}
+\caption{From the simulation to the report.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{\texttt{run\_all.py}: scheduling the runs}
+
+Each run is an independent process, so the runs are executed in parallel. The only dependencies are that the quench and
+chain runs need the liquid produced by the melting run, and each chain run needs the previous one (\cref{fig:sched}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=3mm and 5mm]
+  \node[font=\footnotesize\bfseries, anchor=west] (la) at (0,0) {Thread};
+  \node[new, right=8mm of la, text width=17mm] (m) {melt\\$\Ts=6$};
+  \node[dec, right=of m, aspect=1.8] (ok) {$\avg\Phi<0.1$?};
+  \node[new, right=of ok, text width=14mm] (c1) {chain\\$\Ts=4.0$};
+  \node[new, right=of c1, text width=14mm] (c2) {chain\\$\Ts=3.5$};
+  \node[right=2mm of c2, font=\footnotesize] (dots) {$\cdots$};
+  \node[new, right=2mm of dots, text width=14mm] (c14) {chain\\$\Ts=0.5$};
+  \node[font=\footnotesize\bfseries, anchor=west] (lb) at (0,-2.4) {Pool};
+  \node[new, right=8mm of lb, text width=40mm] (h) {24 heating runs\\(from the fcc lattice)};
+  \node[new, right=20mm of h, text width=40mm] (q) {24 quench runs\\(from the $\Ts=6$ liquid)};
+  \node[font=\scriptsize, below=0mm of h] {17 workers};
+  \draw[arr] (m) -- (ok);
+  \draw[arr] (ok) -- node[lab, above] {yes} (c1);
+  \draw[arr] (c1) -- (c2);
+  \draw[arr] (c2) -- (dots);
+  \draw[arr] (dots) -- (c14);
+  \draw[arr] (h) -- node[lab, above, font=\scriptsize] {when free} (q);
+  \draw[arr, dashed] (ok.south) -- node[lab, right, font=\scriptsize] {liquid ready} (q.north -| ok.south);
+\end{tikzpicture}
+\caption{Scheduling in \f{run\_all.py}: one thread runs the melt and then the cooling chain in sequence; a pool of 17 workers
+runs the heating runs, and the quench runs once the melt is confirmed liquid. Total: 4.7 hours on 20 cores.}
+\label{fig:sched}
+\end{figure}
+
+\pycode{run_all.py}{165}{183}
+
+Other design choices of the driver: every parameter of every run is defined at the top of the script and saved, with the git
+commit and the checksum of the executable, in \f{run\_config.json}; a finished run (final output line present and identical
+input) is skipped when the script is relaunched, and an unfinished one is deleted and rerun; \f{--test} runs the same schedule
+with very short runs to rehearse it.
+
+\subsection{Analysis modules}
+
+\begin{table}[H]
+\centering
+\caption{Python analysis modules (in \f{simulation/analysis/}) and their tests (in \f{simulation/checks/}).}
+\begin{tabularx}{\linewidth}{>{\ttfamily}l X >{\ttfamily}l}
+\toprule
+\normalfont Module & Content & \normalfont Tested by \\
+\midrule
+order.py & reads \f{newconf.data}; $\Phi$ recomputed; orientation-independent order parameters $\varphi_{\max}$ and $Q_6$ & check\_order.py \\
+stats.py & block errors, error against block length, drift (stationarity) test of a series & self-test \\
+crystal.py & fcc sites, atomic displacements, Debye--Waller fit, harmonic lattice dynamics (Hessian) & check\_crystal.py \\
+\midrule
+-- & independent lattice sum for the fcc energy & check\_fcc.py \\
+-- & independent $S(k)$, Bragg peaks and $\Phi$ (numpy) vs the Fortran output & check\_sk.py \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The full listing of \f{mcsolid.f90} is in the appendix of the project report.
+
+\end{document}

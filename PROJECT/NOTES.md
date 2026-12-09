@@ -630,6 +630,235 @@ slightly from T\* = 0.5 to 1.25.
 - Whether the full code listing should stay in the appendix (about 18 pages).
 - Wording and length of the plain-words boxes.
 
+### 5.11 Report shortened (2026-12-02)
+
+**User decision:** the report must be **concise**. It focuses on the 4 questions, gives only the useful background,
+and presents the extras as a short "Extras" section, not as a project of their own. The detailed version (44 pages)
+is in git, commit `aa10333`, if any text is needed again. Keep this style for future revisions of the report.
+
+**New version:** 21 pages in total, of which the body is 9 pages and the code listing 11. Sections:
+1. Model and simulation method (LJ, cut-off and tail, U and P, code changes, fcc lattice, g(r) and S(k), runs and errors)
+2. Results at T\* = 1–4 (table, states, g(r) and S(k) figures)
+3. Questions Q1–Q4
+4. Extras: order parameter, heating and cooling hysteresis, Debye–Waller (one short subsection each)
+5. Conclusions
+
+Appendix: `mcsolid.f90` and the input file only.
+
+**Removed:** the summary page, table of contents, glossary, explanation and answer boxes, the discussion section,
+the analysis-module listings, and three figures (block errors, melting traces, harmonic U). Their key numbers are
+kept in one sentence where needed (for example the correlation times in section 1). Everything removed is still in
+the notebook and in NOTES.md.
+
+### 5.12 Code report (2026-12-02)
+
+**File:** `report/code_report.tex` → `code_report.pdf`, a separate document (user request). It has the same
+format as the project report, and its 16 pages are: 1 table of contents, then 15 of content. It breaks down
+`mcsolid.f90` (commit `703e4dc`) with TikZ workflow diagrams plus the real code.
+
+**How the code is included:** the excerpts are read directly from `../simulation/mcsolid.f90` with
+`\fcode{first}{last}`, so the line numbers are those of the file.
+- **If `mcsolid.f90` changes, update the line ranges.**
+
+**Contents:**
+1. Overview: data-flow diagram, and a table of the input file and output files.
+2. Structure: main-program workflow with line ranges, call tree, tables of subroutines (P3 or new) and main variables.
+3. Block by block, each with a diagram, an excerpt and an explanation:
+   - input, seed and checks
+   - `fcc_lattice` and `read_conf`
+   - `kvectors` (classification diagram) and the shell/family counting
+   - set-up
+   - the MC loop (workflow and schedule table)
+   - `mcmove` (Metropolis flowchart)
+   - `lj`, `eneri`, `energy`
+   - `sample` (with the running-energy check)
+   - `sample_sk` (the factorisation of the exponentials)
+   - `stats` and the output files
+4. Around the program: the project pipeline, `run_all.py` scheduling (diagram and the `melt_then_chain` excerpt),
+   and a table of the analysis modules and their tests.
+
+Colour code in all diagrams: blue = from P3 (unchanged), orange = new, grey = files.
+
+**Facts checked while writing:**
+- There are 12 subroutines (not 13), and the file has 689 lines.
+- `epsil` is read but never used (everything is in reduced units).
+- `nmax = 24` for k_max = 20.
+- The factorised S(k) needs 3 × 49 × 500 = 73 500 exponentials per sample, against 1.4e7 directly.
+
+### 5.13 S(k) from g(r) by Fourier transform (2026-12-04)
+
+**User request:** a new plot of S(k) computed from g(r), the route the course wants (g(r) → S(k)).
+
+**Formula:** S(k) = 1 + **4πρ** ∫₀^∞ r² [g(r) − 1] sin(kr)/(kr) dr.
+- The request was written without the 4πρ, but it is needed. ∫ r² dr has units of σ³, and the 4π comes from the
+  angular average of e^{ik·r}, which is also what produces sin(kr)/(kr).
+- **Careful in the defence:** experiments (X-ray or neutron diffraction) measure **S(k)**, and g(r) is obtained by
+  inverting this same transform. That inversion has the same truncation problem, at k_max, and is usually damped
+  with a Lorch window.
+
+**Notebook §6b** (cells `p4-00` and `p4-01`, inserted after §6; every other cell and output is unchanged).
+Figure: `figures/sk_from_gr.pdf`.
+- Panels: crystal T\* = 1 and 2 on top, liquid T\* = 3 and 4 below. Each panel shows the direct S(k) and the
+  transform (coloured line).
+  - Crystal panels: the direct S(k) is a thin grey line, so the Bragg peaks show as spikes running off the top. The hkl
+    labels have a white background so they stay readable over the spikes. (User request; it was dots before.)
+  - Liquid panels: the direct S(k) is grey dots.
+- The integral is cut at R = L/2 = 3.845, where the g(r) data end. It uses the midpoint rule on the 200 bins
+  (dr = 0.0192) and `np.sinc`.
+- **Check:** a Gaussian g − 1 transforms into a known Gaussian S − 1. The cell matches it exactly (prototype error
+  5e-16) and asserts it.
+
+| T\* | state | rms(transform − direct), shells with ≥ 12 vectors | S_max direct | S_max transform | min of the transform |
+|---|---|---|---|---|---|
+| 1 | crystal | 5.89 | 76.8 (Bragg) | 3.19 at k = 7.14 | −0.66 |
+| 2 | crystal | 3.76 | 57.7 (Bragg) | 3.08 at k = 7.14 | −0.43 |
+| 3 | liquid | **0.040** | 2.83 | 2.57 at k = 7.35 | −0.19 |
+| 4 | liquid | **0.027** | 2.53 | 2.38 at k = 7.37 | −0.13 |
+
+- **Liquid:** the agreement is good. The main peak comes out about 9 % low. That is caused by the cut, and it was
+  checked: the peak grows steadily with R, as 2.31, 2.42, 2.50 and 2.57 for R = 2.5, 3.0, 3.4 and 3.84 (T\* = 3).
+  At T\* = 3, g(r) is still 1.04 at r = 3.7.
+- **Low k:** there are ripples with a period of about 2π/R ≈ 1.6, and S turns negative there, which is unphysical.
+- **Crystal:** the transform cannot produce Bragg peaks, because g(r) never decays to 1. It gives broad bumps at the
+  G positions instead (111 and 200 merge into one at 7.14), with negative dips in between. The direct method is the
+  only correct one for the crystal.
+- Subtracting (N−1)/N instead of 1 (the large-r limit of g(r) with the Fortran normalisation) does not help at low k.
+  It shifts S(2π/L) by +0.16, because kR = π there. So the −1 of the formula is kept.
+
+**Why the transform is smoother and less sharp** (user question, checked numerically with a scratch script that
+changes nothing in the repo):
+- **The cut-off blurs S(k).** Cutting h(r) = g − 1 at R multiplies it by a step function. In k space that is a
+  convolution of S(k) − 1 with sin(qR)/(πq) in the radial direction: a peak of FWHM 3.79/R ≈ 0.99 with negative side
+  lobes (−22 %). Rule: **a g(r) known up to R cannot resolve anything in S(k) narrower than about π/R.** The direct sum
+  uses every pair in the periodic box, so it has no such cut.
+- **Crystal:** the Bragg peaks are δ-functions, because the oscillations of g(r) never decay. Each one becomes a sinc
+  bump of height (Bragg weight) × R/π, and the negative dips are the side lobes. The weight
+  ∫ S dk = m·2π²ρ·[S(G)/N]/G² is spread out, not lost. Check on 220 at T\* = 1 (weight 1.149):
+  - height above the background 1.30, 1.45 and 1.52 at R = 3.0, 3.4 and 3.84, against 1.10, 1.24 and 1.41 predicted
+    (it grows with R, as expected);
+  - FWHM at L/2 is 0.95, against 0.99 predicted.
+  - 111 and 200 are 1.09 apart, about the resolution, so they merge into one bump.
+  - The direct value 77 is a shell average, (n_Bragg/n_shell) × N × S(G)/N. It grows with N.
+- **Liquid:** the main peak has its own width (FWHM ≈ 1.0–1.2), because the oscillations of g(r) decay over a length
+  ξ ≈ 1.5–1.9σ (ξ ≈ 2/FWHM). By L/2, h has almost died out, so only the tail is lost. A fit of
+  S_max(R) = S∞ − B e^{−R/ξ} for R = 2.3 to 3.84 gives **S∞ = 2.78 ± 0.06 (T\* = 3) and 2.53 ± 0.04 (T\* = 4)**, against
+  direct values of 2.62–2.83 and 2.42–2.53. Extrapolating recovers the direct peak.
+- **Scatter of the direct points in the crystal:** S(k) of a crystal depends on the direction of **k** (the thermal
+  diffuse scattering is anisotropic), so shells with few vectors vary. The transform is a spherical average by
+  construction, and therefore smooth.
+
+**Open (S(k) from g(r)):** whether and where to add it to the report (the concise style of 5.11), and possibly a Lorch window
+W(r) = sin(πr/R)/(πr/R) to show how the ripples are suppressed.
+
+### 5.14 Teacher feedback on the U\*/N hysteresis plot (2026-12-04)
+
+**Feedback (as relayed by the user):**
+- U\*/N is "probably not correct": MC uses only a simple potential, while MD "takes into account the actual atom".
+- MC may miss metastable states.
+- Suggestion: run 10⁷ production steps to see whether the problem is too few steps.
+
+**Facts:**
+- Our production is already **2×10⁷ trial moves** (4×10⁴ sweeps) after 5×10⁶ moves of equilibration (chain runs:
+  10⁷). If the teacher means 10⁷ *sweeps*, that is 5×10⁹ moves, about 65 h per run at 4.7e-5 s/move.
+  **Ask her which one she means.**
+- MC and MD on the same potential give the same equilibrium averages. The mass drops out of every configurational
+  average. MD adds real-time dynamics only.
+
+**References verified this session (read, not from memory):**
+- **Luo, Ahrens, Çağın, Strachan, Goddard & Swift, PRB 68, 134206 (2003)**, MD:
+  - "It has long been recognized that temperature hysteresis exists in MD simulations of bulk crystal with
+    three-dimensional periodic boundaries."
+  - In MD of an LJ fcc crystal, superheating θ ≈ 0.20 (that is, T = 1.2 T_m).
+  - Superheating is rare in experiments because melting starts heterogeneously at surfaces and defects; undercooling
+    is common.
+- **Luo, Strachan & Swift, JCP 120, 11640 (2004)**: MD of LJ, maximum superheating and supercooling. Abstract only.
+- **Gómez, Gazza, Dacharry, Peñaranda & Dobry, PRB 71, 134106 (2005)** (arXiv cond-mat/0503645): **constant-pressure
+  MC**, 2048 LJ particles, a surface-free crystal (argon units). It overheats even at P = 0. It also notes that
+  overheating has been achieved experimentally by coating a solid with a material of higher melting point.
+- **Rossouw & Donnelly, PRL 55, 2960 (1985)**: small *solid argon* bubbles in Al melt at 730 K, superheated because the
+  Al interface suppresses the Ar vibrations. Abstract only. It is the experimental analogue of our surface-free box.
+- **Hansen & Verlet, PR 184, 151 (1969)**: MC of the LJ phase transitions, compared with argon.
+  **McNeil-Watson & Wilding 2006** (our coexistence band) is also MC.
+- **Morris & Song, JCP 116, 9352 (2002)**: MD two-phase coexistence method for melting lines. The "one-phase" heating
+  method overestimates T_m because of superheating (statement from the MyTm toolkit paper, not from Morris & Song).
+- **Real argon beyond LJ:** arXiv:2006.07089 (SAAP ab initio potential vs the experimental melting curve of
+  Datchi et al. 2000). LJ is too steep at short range, and a many-body correction is needed.
+
+**Test built (user decision: long runs overnight, only the runs needed):** `simulation/run_long.py` → `runs/long/`.
+- Each run **continues** an existing run: it restarts (`istart = 1`) from `runs/<branch>/TX.XX/newconf.data`, with
+  1e6 moves of equilibration (to retune Δ) and **3e8 moves of production (6e5 sweeps)**. That is 15× the original
+  production, and 30× the teacher's 10⁷ if "steps" means moves.
+- It reuses `run_one`, `input_text`, `log` and `prevent_sleep` from `run_all.py`, so it follows the same validated
+  path. Seeds start at 50000+. `run_config_long.json` records the lengths, the exe SHA and the source configurations
+  with their SHA-256.
+
+| T\* | heat (crystal) | quench (liquid) | role |
+|---|---|---|---|
+| 1.5 | | ✓ | supercooling edge: the most likely to crystallise |
+| 1.6 | ✓ (control, stable crystal) | ✓ | the crystal is stable here, so the liquid should crystallise if it is only a matter of length |
+| 2.0 | ✓ | ✓ | inside coexistence, assignment temperature |
+| 2.3 | ✓ | ✓ | inside coexistence, near the liquid side |
+| 2.6 | ✓ | ✓ (control, stable liquid) | only the liquid is stable, so the crystal should melt if it is only a matter of length |
+| 2.7 | ✓ | | superheating edge: the most likely to melt |
+
+- **Benchmark (measured 2026-12-04):** 46.5 s per 1e6 moves for one run alone, **85.7 s per 1e6 moves with 10 in
+  parallel**. So 3.01e8 moves take **about 7.2 h** (all 10 runs in parallel).
+- **Disk:** about 40 bytes per sweep per trace, so about 50 MB per run and 0.5 GB in total.
+- **Rehearsal** (`--test`, into `runs_test/long/`): all 10 runs OK; each `oldconf.data` is byte-identical (`cmp`) to
+  its source `newconf.data`; a relaunch skipped all 10; every run stayed on its own branch, within 0.12 of the
+  original U (noise of 200-sweep averages).
+- **Launch:** from `PROJECT/simulation`, run `python run_long.py`. Progress goes to `runs/long/run_long.log`.
+- **Reading the result:**
+  - If it is metastability, the 1.3ε gap at T\* = 2 stays, and only the edge runs (quench 1.5, heat 2.7) may switch
+    branch.
+  - If it were too few steps, the heating points drift onto the cooling curve.
+- **To analyse next session:** U(t) traces over the 6e5 sweeps (block means in time windows), the drift test, and
+  φ_max/Q6 of the final configurations (`order.py` needs pointing at `runs/long/`).
+
+### 5.15 Long runs: results (2026-12-05)
+
+**Run:** started 00:19 and finished 08:57, all 10 OK (`runs/long/run_long.log`). The run was launched from a clean
+commit (`9965666`, `git_dirty = false`).
+- The three crystals that survived finished at about 07:05.
+- All the others finished at about 08:50. The two crystals that melted took the longer liquid time, the first hint.
+
+**Analysis:** notebook §10 (`plots_project.ipynb` cells 29–35). New figures: `figures/long_hysteresis.pdf` (loop
+before and after, U\*/N and P\* panels; the φ_max panel was replaced by P at the user's request) and `figures/long_traces.pdf` (full U and Φ history of every run).
+- **Melting sweep:** the first sweep where the 1000-sweep running mean of Φ falls below 0.4.
+- **Averages after melting:** the production after melting + 10⁴ sweeps.
+- **Errors:** block errors with 20 blocks.
+- **Stationarity:** every averaged series passes the drift test (z ≤ 4.2 < 6).
+
+| run | U original | U long | φ_max final | Q6 final | result |
+|---|---|---|---|---|---|
+| heat 1.6 | −6.446 | −6.452 | 0.861 | 0.431 | crystal, unchanged |
+| heat 2.0 | −5.943 | −5.935 | 0.846 | 0.429 | crystal, unchanged |
+| heat 2.3 | −5.531 | −5.539 | 0.814 | 0.391 | crystal, unchanged |
+| heat 2.6 | −5.079 | **−3.868** | 0.133 | 0.025 | **melted** at production sweep 57,790 (about 1.1×10⁵ in total) |
+| heat 2.7 | −4.978 | **−3.740** | 0.131 | 0.038 | **melted** at production sweep 23,420 (about 7.5×10⁴ in total) |
+| quench 1.5 / 1.6 / 2.0 / 2.3 / 2.6 | −5.428 / −5.260 / −4.672 / −4.259 / −3.876 | −5.423 / −5.270 / −4.675 / −4.261 / −3.863 | 0.11–0.15 | 0.03–0.07 | liquid, none crystallised |
+
+- After melting, U agrees with the original liquid runs within about one error bar: −3.876 ± 0.010 at 2.6 and
+  −3.734 ± 0.006 at 2.7. P agrees too: 29.54 vs 29.50 ± 0.05, and 30.33 vs 30.36 ± 0.03.
+- **Pitfall found while plotting:** the last sample (sweep 6.52e5) sat exactly on a bin edge, so it made a
+  one-sample bin. That showed up as a fake "hook" at the end of every trace. Fix: keep only full bins.
+
+**Conclusions (the answer to the teacher, 5.14):**
+1. **More steps changed only the superheated crystals above the literature liquid boundary (2.47).** The superheated
+   crystal is metastable with a finite lifetime. Melting starts at a random moment, by nucleation, so the original
+   4×10⁴ sweeps were too short for T\* = 2.6 and 2.7. The hottest crystal that has not melted is now T\* = 2.5. It
+   comes from the original runs only (2.5 was not continued), so the true superheating limit for long runs may be
+   lower still.
+   The hotter run melted sooner, but there is only one run per T: the waiting times are single samples, not rates.
+2. **The liquid never crystallised**, not even at 1.5 and 1.6, where only the crystal is stable (T_m = 1.79), over
+   6.5×10⁵ sweeps. Supercooling is much more persistent than superheating (as in Luo et al. 2003). Freezing needs a
+   crystalline nucleus of critical size, and the nucleus must fit the periodic box.
+3. **Inside coexistence (2.0, 2.3), both branches survive**, and the gap at T\* = 2 stays at 1.26 ε. It is
+   metastability, not a lack of steps. The true NVT equilibrium there is a two-phase state (crystal + liquid with an
+   interface), which a 500-atom box with single-particle moves does not reach from either side.
+4. **For the report:** the loop is narrower on the heating side and does not close. Possible addition: the two new
+   figures plus one paragraph (not done yet, waiting for the user's decision).
+
 ---
 
 ## 6. Performance (measured)
@@ -706,8 +935,8 @@ crystalline above melting, which is what extra 5's hysteresis loop shows.
 | 5 | driver | `run_all.py` + full rehearsal | ✅ |
 | 6 | production | overnight `python run_all.py`: heat (24 T), melt, quench (24 T), chain (14 T). Finished OK in 4 h 41 min (see 5.6) | ✅ |
 | 7 | checks | first look (5.6), orientation-independent order (5.7), stationarity, block errors and Δ (5.8) | ✅ |
-| 8 | analysis | `plots_project.ipynb` §1–4 (hysteresis, melting, block errors, Δ, T\* = 1–4 table) and §5–8 (g(r), S(k), Debye–Waller, harmonic U(T)); see 5.8 and 5.9. Remaining options: S(k) direct vs FT of g(r); g(r) of the cooling branch | ✅ (core) |
-| 9 | report | `report/project_report.tex` → `project_report.pdf` (44 pages, including the code appendix); see 5.10 | ✅ first full version |
+| 8 | analysis | `plots_project.ipynb` §1–4 (hysteresis, melting, block errors, Δ, T\* = 1–4 table) and §5–8 (g(r), S(k), Debye–Waller, harmonic U(T)); see 5.8 and 5.9. S(k) from g(r) by Fourier transform added in §6b (5.13). Remaining option: g(r) of the cooling branch | ✅ (core) |
+| 9 | report | `report/project_report.tex` → `project_report.pdf`. Concise version: 9-page body plus code (5.11); the long version is commit `aa10333` (5.10). Separate code report `code_report.pdf` (5.12) | ✅ concise version + code report |
 
 ### Tonight: how to launch
 
