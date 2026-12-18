@@ -1,0 +1,92 @@
+\documentclass[a4paper,10pt]{article}
+
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2cm,top=2.6cm,headsep=0.4cm]{geometry}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue,
+            pdftitle={Project MC solid Ar: code appendix},
+            pdfauthor={Leo Vidal Martín}}
+
+\graphicspath{{../report/images/}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\includegraphics[height=0.8cm]{upc.png}}
+\chead{\small Code appendix \quad Leo Vidal Martín}
+\rhead{\includegraphics[height=0.8cm]{ef.png}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{30pt}
+
+\definecolor{codebg}{rgb}{0.96,0.96,0.96}
+\definecolor{codekw}{rgb}{0.10,0.20,0.85}
+\definecolor{codestr}{rgb}{0.75,0.10,0.10}
+\definecolor{codecom}{rgb}{0.10,0.55,0.10}
+\definecolor{termbg}{rgb}{0.15,0.15,0.15}
+\lstdefinestyle{fortran}{
+  language={[95]Fortran}, backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\scriptsize, keywordstyle=\color{codekw},
+  commentstyle=\color{codecom}, stringstyle=\color{codestr},
+  morekeywords={real,integer,logical,character,allocatable,parameter,intent,kind,anint,floor,inquire,cycle},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=10pt,
+  frame=lines, rulecolor=\color{gray!40}, breaklines=true, showstringspaces=false, tabsize=4,
+  xleftmargin=1.5em, framexleftmargin=0.5em}
+\lstdefinestyle{terminal}{backgroundcolor=\color{termbg}, basicstyle=\ttfamily\scriptsize\color{white},
+  frame=lines, rulecolor=\color{black}, numbers=none, breaklines=true, showstringspaces=false}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Project: Monte Carlo simulation of solid argon. Code appendix}\\[1.5mm]
+{\large Leo Vidal Martín}\\[0.5mm]
+{\small Computer Simulation of Condensed Matter, B.S.\ in Engineering Physics, UPC. December 2026}
+\end{center}
+
+\section*{Contents}
+
+The program \texttt{mcsolid.f90} is a $(N,V,T)$ Metropolis Monte Carlo code for Lennard-Jones atoms. It is our
+Practice 3 code \texttt{mcnvt.f90} with the MC engine unchanged and the following modifications for the project:
+
+\begin{center}
+\begin{tabular}{p{0.32\linewidth}p{0.6\linewidth}}
+  \toprule
+  Modification & Purpose \\
+  \midrule
+  \texttt{fcc\_lattice} (new) & Initial configuration: 4 interpenetrating simple-cubic lattices, $a=(4/\rho^*)^{1/3}$,
+    $N=4n^3$ (stops otherwise). Replaces reading a liquid configuration from MD. \\
+  \texttt{kvectors}, \texttt{sample\_sk} (new) & Structure factor $S(k)=\langle|\sum_j e^{i\mathbf k\cdot\mathbf r_j}|^2\rangle/N$
+    on the box vectors $\mathbf k=(2\pi/L)\mathbf n$, Bragg peaks $S(\mathbf G)$ and the order parameter $\Phi$.
+    New input line \texttt{nsampk kmax}. \\
+  Equilibration log & $U$, $\Phi$, $\Delta$ and acceptance every \texttt{nsampk} moves during equilibration
+    ($\Delta$ is tuned to 50\,\% acceptance there and frozen in production). \\
+  \texttt{read\_conf}, input \texttt{istart} (new) & Restart from a saved configuration (used for the heating/cooling
+    scans). \\
+  Arrays and output & \texttt{r(3,natoms)} allocatable; output files labelled by temperature; input checks
+    ($N=4n^3$, $T^*>0$, $\rho^*>0$, \ldots). \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Compilation and use:
+\begin{lstlisting}[style=terminal]
+gfortran -O2 -Wall -fcheck=all -o mcsolid.exe mcsolid.f90
+./mcsolid.exe < mc-solid.data
+\end{lstlisting}
+
+Input file \texttt{mc-solid.data} used for $T^*=1$ (only the temperature and the seed change between runs):
+\lstinputlisting[style=terminal]{../simulation/mc-solid.data}
+
+\section*{\texttt{mcsolid.f90}}
+\lstinputlisting[style=fortran]{../simulation/mcsolid.f90}
+
+\end{document}

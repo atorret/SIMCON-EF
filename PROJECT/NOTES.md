@@ -974,3 +974,21 @@ crystalline above melting, which is what extra 5's hysteresis loop shows.
 - Agrawal & Kofke, Mol. Phys. 85, 43 (1995): LJ solid–fluid coexistence
 - van der Hoef, J. Chem. Phys. 113, 8142 (2000): free energy and EOS of the LJ solid
 - Johnson, Zollweg & Gubbins, Mol. Phys. 78, 591 (1993): LJ fluid EOS (already used in P3; for T\* = 3, 4)
+
+### 5.16 Submission files (2026-12-18)
+
+Submission rules (deadline 30 December, 23:59): questions at most 4 pages; presentation of 10 min + 5 min of questions
+(the user made it themselves); an appendix with the modified code and full names. New folder `submission/`:
+- `questions.tex` → `questions.pdf`: **4 pages**. Title block (no cover page), results table, then Q1–Q4 condensed
+  from `report/project_report.tex` (same numbers and figures: delta, gr, sk). Q4 ends with the coexistence band and
+  the long-run hysteresis result (5.15).
+- `appendix_code.tex` → `appendix_code.pdf`: 9 pages. Names, table of the changes vs P3, compile command, input file,
+  full `mcsolid.f90` (read directly from `../simulation/`, so it never goes stale).
+- Build: `latexmk -pdf <file>.tex` from `submission/`.
+- Revision (user request): `questions.tex` rewritten as student-style running text, with no bold in the explanations.
+  The Metropolis steps (numbered) and the hypotheses (bulleted, without bold labels) stay as lists. To stay within
+  4 pages, the two results tables were merged into one table in Q2 (reduced and real units side by side) and the
+  figures were made slightly smaller.
+- Revision (user request): figures in `questions.tex` made bigger (Δ 0.9, g(r) full width, S(k) 0.88 of the text
+  width). To stay within 4 pages: top/bottom margins 2.4/1.6 cm, parskip 0.4em, the S(k) figure floats to the top
+  of a page `[!t]`, and a few phrases in Q4 were shortened.
