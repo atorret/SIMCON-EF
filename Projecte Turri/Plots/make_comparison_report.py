@@ -272,7 +272,12 @@ def load_system(name: str, plots_dir: Path) -> SystemData | None:
 
     if (sec / "G(r)").is_dir():
         for p in sorted((sec / "G(r)").glob("*.dat")):
-            sd.gr[p.stem] = _load_plain(p)
+            g = _load_plain(p)
+            # Rescale so g(r) ends exactly at 1 (finite-sampling / slab offset)
+            if g is not None and g.size and np.isfinite(g[-1, 1]) and g[-1, 1] != 0:
+                g = g.copy()
+                g[:, 1] /= g[-1, 1]
+            sd.gr[p.stem] = g
     if (sec / "N(r)").is_dir():
         for p in sorted((sec / "N(r)").glob("*.dat")):
             sd.nr[p.stem] = _load_plain(p)

@@ -1,0 +1,236 @@
+\documentclass[10pt, a4paper]{article}
+
+\usepackage[a4paper, top=1.7cm, bottom=1.7cm, left=1.8cm, right=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{newtxtext, newtxmath}
+\usepackage{microtype}
+\usepackage[compact]{titlesec}
+
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{multicol}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[font=small, labelfont=bf, skip=4pt]{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\textfloatsep}{10pt}
+\setlength{\floatsep}{8pt}
+\setlength{\intextsep}{6pt}
+\setlength{\multicolsep}{2pt}
+\setlength{\premulticols}{0pt}
+\setlength{\postmulticols}{0pt}
+
+\setlist[itemize]{label=--, leftmargin=1.2em, itemsep=2pt, topsep=3pt, parsep=0pt}
+
+\newcommand{\Na}{Na$^+$}
+\newcommand{\Cl}{Cl$^-$}
+\newcommand{\Ang}{\,\mbox{\AA}}
+\newcommand{\SCD}{\langle|S_\mathrm{CD}|\rangle}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Realistic simulation of a DMPC cell membrane in 0.15\,M NaCl}\\[6pt]
+{\large Arnau Torret}\\[3pt]
+Computer Simulation (SIMCOM) project
+\end{center}
+
+% ==============================================================================
+\section{Introduction}
+% ==============================================================================
+Cell membranes are mostly made of phospholipids, and DMPC is one of the simplest ones to model. In this project I simulated a hydrated DMPC bilayer in 0.15\,M NaCl with NAMD~3, running six 10\,ns production trajectories on a GPU. First, I check the baseline membrane at 303.15\,K against experimental data. Then, I look at how the system changes with temperature (283--323\,K), with system size ($N = 64$--$192$ lipids) and when 30\,mol\,\% cholesterol is added.
+
+I assembled all the bilayers with the CHARMM-GUI \emph{Membrane Builder} \cite{charmmgui,membranebuilder} and simulated them in NAMD~3 (CUDA) \cite{namd} using TIP3P water and a 0.15\,M NaCl in aqueous phase. Each system first went through the six-stage CHARMM-GUI equilibration (steps 6.1--6.6), which minimises the energy and then gradually releases the head-group and chain restraints. Then, I carried out the production runs in the NPT ensemble, using a Langevin thermostat and a Nos\'e--Hoover Langevin piston at 1\,atm (flexible cell with a constant $x$:$y$ ratio). The baseline membrane contains 128 DMPC lipids (64 per leaflet), 6400 water molecules (50 per lipid) and 17\,\Na{} + 17\,\Cl{} ions in a periodic box, initially of $64\times64\times91$\Ang, at 303.15\,K. The six simulated systems are listed in Table~\ref{tab:systems}.
+
+Rather than stopping at the 0.25\,ns production window suggested in the instructions, I ran every production trajectory for 10\,ns (2000 frames saved every 5\,ps), which required a computer optimisation described in Section~\ref{sec:optim}. I used VMD scripts \cite{vmd} to compute $g(r)$, $n(r)$ and the H-bond counts. However, water and ions fill only part of the box, so VMD's whole-box normalisation leaves $g(r)>1$ at large $r$, so to ensure physical sense I normalised each $g(r)$ to 1. Moreover, I computed the area per lipid, bilayer thickness $D_\mathrm{HH}$ (mean inter-leaflet P--P distance), deuterium order parameter $|S_\mathrm{CD}|$, area compressibility $K_A$ and lateral diffusion coefficient $D_\mathrm{lat}$ in Python over the final 90\,\% of each trajectory, with uncertainties estimated via block-averaged standard errors (SEM).
+
+\begin{table}[!htbp]
+\centering
+\caption{Simulated systems. All runs use TIP3P water (50 molecules per lipid), 0.15\,M NaCl and 10\,ns of NPT production.}
+\label{tab:systems}
+\small
+\begin{tabular}{lcccc}
+\toprule
+System & Membrane & Water molecules & \Na{} / \Cl & $T$ (K) \\
+\midrule
+Baseline (Step 3)   & 128 DMPC         & 6400 & 17 / 17 & 303.15 \\
+Q1, cold            & 128 DMPC         & 6400 & 17 / 17 & 283 \\
+Q1, hot             & 128 DMPC         & 6400 & 17 / 17 & 323 \\
+Q2, small           & 64 DMPC          & 3200 & 8 / 8   & 303.15 \\
+Q2, large           & 192 DMPC         & 9600 & 26 / 26 & 303.15 \\
+Q3, cholesterol     & 90 DMPC + 38 CHL & 6400 & 17 / 17 & 303.15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Computational optimisation}
+\label{sec:optim}
+The instructions suggested using just the CPU. However, on the CPU alone the first equilibration stage (step~6.1) was estimated to take about 3\,h, which put six 10\,ns systems out of reach. Therefore, I removed the bottlenecks one by one, in three steps (Table~\ref{tab:speed}):
+\begin{itemize}
+\item \textbf{Step 1:} The CPU was too slow to compute all the forces, so I moved NAMD~3 to the GPU (CUDA, fed by 10 CPU threads) and from Windows to Ubuntu under WSL.
+\item \textbf{Step 2:} The GPU was still not giving its full performance, and overnight runs were crashing from overheating. To solve both problems, I updated the GPU firmware and drivers and cleaned the cooling fans.
+\item \textbf{Step 3:} With the forces on the GPU, the CPU became the new bottleneck. To reduce it, I updated the BIOS, which gave a smaller gain.
+\end{itemize}
+As a result, a 10\,ns trajectory of a 128-lipid system came down to about 6\,h. The gains were measured on different runs, so the $\approx$60$\times$ total is only an estimate.
+
+\begin{table}[!htbp]
+\centering
+\caption{The three optimisation steps. Wall-clock times are for the benchmark run named in each row.}
+\label{tab:speed}
+\small
+\begin{tabular}{llccc}
+\toprule
+Step & Change & Benchmark run & Before $\to$ after & Speed-up \\
+\midrule
+1 & CPU $\to$ GPU (NAMD~3 CUDA), Linux (WSL) & Equilibration step 6.1 & 3\,h $\to$ 20\,min & 9$\times$ \\
+2 & GPU firmware and drivers, cleaned fans    & Production run         & 9\,h $\to$ 2\,h    & 4.5$\times$ \\
+3 & BIOS update                               & Production run         & 9\,h $\to$ 6\,h    & 1.5$\times$ \\
+\midrule
+\multicolumn{4}{l}{Total ($9 \times 4.5 \times 1.5$)} & $\approx$60$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Production run analysis (Step 3)}
+% ==============================================================================
+
+Before answering the three questions, I analysed the baseline run to make sure that the simulation is physically sound. I looked at its thermodynamics, its structure and its hydrogen bonds.
+
+\subsection{Energy, temperature and pressure}
+In an equilibrated NPT system, the energy, temperature and pressure should fluctuate around constant mean values. This is what Fig.~\ref{fig:thermo} shows for the first two: the total energy stays around $-45.3\times10^3$\,kcal/mol (standard deviation $0.19\times10^3$) without any drift, and the temperature stays at $302.3\pm1.5$\,K, within 1\,K of the 303.15\,K set point.
+
+However, looking at the wild swings of the instantaneous pressure, one might think that the simulation is incorrect: \texttt{PRESSURE} goes from roughly $-900$ to $+1000$\,bar, with a standard deviation of 299\,bar. Nevertheless, this is not an instability, and it has two causes. First, water is nearly incompressible, so tiny changes in volume produce huge momentary changes in pressure. Second, pressure fluctuations scale as $1/\sqrt{V}$, so a box of only $\sim\!3.3\times10^5$\Ang$^3$ fluctuates by hundreds of bar. In addition, in a bilayer the lateral stresses of the membrane add to the pressure of the water, as J\"ahnig explained \cite{jahnig}. As a result, only the time average is meaningful, and we can observe that the cumulative mean of \texttt{PRESSAVG} (Fig.~\ref{fig:thermo}c) settles after about 2\,ns at 1.3\,bar. This is only 0.3\,bar above the imposed 1\,atm, a negligible offset next to the $\pm$300\,bar fluctuations.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig1_thermo.pdf}
+\caption{Baseline run (128 DMPC, 303.15\,K). (a) Total energy and (b) temperature fluctuate around stationary means (dashed: mean energy, target temperature). (c) Instantaneous \texttt{PRESSURE} (grey, left axis) alongside the running average of \texttt{PRESSAVG} (orange, right axis), which converges to 1.3\,bar (dashed: 1\,atm).}
+\label{fig:thermo}
+\end{figure}
+
+\subsection{Radial distribution functions and electrostatics}
+Once the run is known to be equilibrated, the next step is its microscopic structure. The seven $g(r)$ and their coordination numbers $n(r)$ (Fig.~\ref{fig:rdf}) show how electrostatics organises water, ions and head groups.
+\begin{itemize}
+\item \textbf{Water structure:} The O$_w$--H$_w$ distribution has a sharp intermolecular peak at 1.85\Ang, which corresponds to hydrogen-bonded neighbours. It is followed by a second peak at 3.25\Ang, which corresponds to the other hydrogens of those neighbouring molecules, the ones that do not point towards the oxygen.
+\item \textbf{Ion hydration:} The same water dipoles also orient around the ions. Because \Na{} is small and charge-dense, it pulls the negatively charged water oxygens tightly inward, which produces a tall, narrow O$_w$--\Na{} peak ($g\approx10$) at 2.35\Ang{} followed by a deep depletion zone near 3.2\Ang. In contrast, \Cl{} reverses this geometry and attracts the positively charged hydrogens. As a result, H$_w$--\Cl{} peaks at 2.25\Ang{} ($g\approx4$), with a secondary maximum at 3.5\Ang{} coming from the second hydrogen of each coordinating water molecule. At first sight, the raw O$_w$--\Na{} integral seems too small ($n\approx0.015$ at 3.15\Ang), but this is only because there are 17 ions among 6400 waters. Once rescaled by the number densities, it gives roughly 5.5 water molecules in the first hydration shell of \Na{} and 7.3 hydrogens around \Cl, consistent with known hydration numbers.
+\item \textbf{Ion selectivity at lipid head groups:} The DMPC head group pairs a negatively charged phosphate (P) with a positively charged choline (N$^+$(CH$_3$)$_3$). Around phosphorus, \Na{} forms a pronounced contact peak at 3.65\Ang{} ($g\approx4$) and a broader band at 5--6\Ang, whereas \Cl{} is strongly repelled. Around the choline nitrogen the preference flips: \Cl{} now approaches closest, peaking at 4.55\Ang, while \Na{} is excluded below $\sim$4.5\Ang.
+
+However, two features of the choline curves look surprising. First, the N--\Cl{} peak ($g\approx1.7$) is much weaker than the P--\Na{} one because the three methyl groups spread the charge and shield the nitrogen. Second, the N--\Na{} peak at 5.45\Ang{} between two positive charges is not a direct attraction, but the footprint of the \Na{} bound to the phosphate roughly 4.5\Ang{} away along the P--N dipole.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig2_rdf.pdf}
+\caption{Radial distribution functions of the baseline run. (a) O$_w$--H$_w$ with its running coordination number $n(r)$ (dashed, right axis; $n=1.79$ at 2.45\Ang). (b) First and second hydration shells of \Na{} and \Cl. (c) Ions around the phosphate P and (d) around the choline N: solid lines denote the electrostatically attracted ion and dashed lines the repelled one.}
+\label{fig:rdf}
+\end{figure}
+
+\subsection{Hydrogen bonds}
+\label{sec:hbonds}
+Hydrogen bonds hold liquid water together, so counting them is a good test of the water model. Bulk water has about 4 H-bonds per molecule. However, the geometric criteria of the instructions in VMD (donor--acceptor distance $\le 3.6$\Ang, angle $\le 30^\circ$, selection \texttt{resname TIP3}) give only 2.18 ($2N_\mathrm{HB}/N_\mathrm{water}$), which reflects how the bonds are counted, not a poor water structure. Specifically, the selection ignores the bonds between water and lipids, the VMD tool misses the bonds that cross a periodic boundary, and many bonds at 303\,K are thermally bent and fail the strict $30^\circ$ cut-off.
+
+For that reason, I also counted the H-bonds from the O$_w$--H$_w$ $g(r)$, which includes the periodic images and has no angular cut-off. These bonds are electrostatic, since each TIP3P oxygen ($-0.83e$) attracts the hydrogens ($+0.42e$) of its neighbours. Therefore, integrating the hydrogen-bond peak up to the first minimum of $g(r)$, at 2.45\Ang, gives the number of hydrogens bonded to each oxygen:
+\begin{equation*}
+\textstyle n = 4\pi\rho_\mathrm{H}\int_0^{2.45\,\text{\AA}} g(r)\,r^2\,\mathrm{d}r = 1.79 ,
+\end{equation*}
+where $\rho_\mathrm{H}$ is the mean number density of water hydrogens in the box, $g(r)$ is the one given by VMD and the two covalent O--H pairs of each molecule are excluded. In other words, each water accepts 1.79 H-bonds. Since every accepted bond is donated by another water, each molecule also donates 1.79 on average, which gives $2\times1.79\approx3.6$ H-bonds per molecule, close to the bulk value.
+
+Finally, independent benchmarks also support the model. The bulk water density (33.4\,nm$^{-3}$) lies within 1\,\% of experiment, and both the DMPC area per lipid (59.8 vs.\ 60.6\Ang$^2$) and the bilayer thickness (36.1 vs.\ 35.3\Ang) agree within about 2\,\% with X-ray scattering measurements at 303\,K \cite{kucerka}.
+
+% ==============================================================================
+\section{Question 1: influence of temperature on water, ions and lipids}
+% ==============================================================================
+Temperature sets the balance between the thermal energy $k_BT$ and the cohesive forces that hold the membrane together. To see its effect, I repeated step~6.6 and the 10\,ns production at 283 and 323\,K, and compared them with the baseline (Fig.~\ref{fig:temp}). Over this 40\,K span, lipids, water and ions all respond.
+\begin{itemize}
+\item \textbf{Lipid response:} Warming from 283 to 323\,K expands the area per lipid by 7.6\,\% ($58.6 \to 63.0$\Ang$^2$) and thins the bilayer by nearly 1\Ang{} ($36.0 \to 35.1$\Ang). This happens because the higher thermal energy excites gauche defects along the hydrocarbon chains, which shorten the tails and make them sweep out a wider lateral footprint. Consequently, the deuterium order parameter falls by 18\,\% ($\SCD$: $0.197 \to 0.162$), with the sharpest loss near the terminal methyl ends.
+\item \textbf{Water and ion response:} Rising temperature also disrupts the hydrogen-bond network. Since VMD undercounts the bonds, I used the $g(r)$ method of Section~\ref{sec:hbonds} here as well. The H-bonds per molecule drop from 3.62 to 3.53 ($-2.7\,\%$), together with a lower first peak in the O$_w$--H$_w$ $g(r)$. In comparison, the VMD count, which only accepts nearly straight bonds, drops by 9\,\% ($2.29 \to 2.09$). This suggests that heating bends more bonds than it breaks. As for the ions, the positions of the hydration peaks do not move because the contact geometry is fixed, but the peaks soften slightly (O$_w$--\Na{}: $g = 10.0 \to 9.5$, H$_w$--\Cl: $4.1 \to 3.8$) as thermal motion loosens the shells.
+\item \textbf{The gel transition at 283\,K:} DMPC freezes into a gel below $T_m\approx297$\,K, so at 283\,K the area per lipid should contract to $\sim$47\Ang$^2$. However, my cold run stays at 58.6\Ang$^2$ and remains fluid, only slightly more ordered than at 303\,K. The reason is that nucleating a gel domain takes far longer than 10\,ns, so the membrane is trapped as a supercooled fluid. Therefore, this run captures the thermal trends but not the phase transition itself.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/fig3_temperature.pdf}
+\caption{Question 1: temperature dependence of DMPC area per lipid, bilayer thickness, mean acyl-chain order, water--water H-bonds per molecule (from the O$_w$--H$_w$ $g(r)$) and lipid lateral diffusion (error bars denote block SEM).}
+\label{fig:temp}
+\end{figure}
+
+% ==============================================================================
+\section{Question 2: effect of system size}
+% ==============================================================================
+A simulated membrane is only a small patch repeated periodically, so its size could affect the results. To test this while keeping the baseline as an exact reference, I built bilayers of $N=64$, 128 and 192 DMPC lipids (32, 64 and 96 per leaflet), keeping the temperature at 303.15\,K, the hydration at 50 waters per lipid and the salt concentration at 0.15\,M.
+
+\medskip
+\noindent
+\begin{minipage}[t]{0.60\textwidth}
+\vspace{0pt}
+I observed two things:
+\begin{itemize}
+\item \textbf{The averages do not change:} Local, intensive properties are insensitive to box size. The mean area per lipid (59.1, 59.8 and 60.7\Ang$^2$), the bilayer thickness (36.4, 36.1 and 35.7\Ang), the tail order ($\SCD \approx 0.18\text{--}0.19$) and the $g(r)$ peak positions all agree within a few per cent.
+\item \textbf{The noise decreases:} What does change is the statistical precision (Fig.~\ref{fig:size}). Averaging over more lipids lowers the block SEM of the area per lipid from 0.80 to 0.43 and 0.30\Ang$^2$, at least as fast as $1/\sqrt{N}$. The contrast is sharpest for the dilute ions. At $N=64$ the box contains only 8\,\Na{} ions, so its ion $g(r)$ and $n(r)$ curves are noticeably noisier than in the larger systems.
+\end{itemize}
+Therefore, even the smallest box captures the local structure, and the benefit of a larger one is better statistics.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.37\textwidth}
+\centering
+\vspace{0pt}
+\includegraphics[width=\linewidth]{figures/fig4_size.pdf}
+\captionof{figure}{Question 2: block SEM of the area per lipid versus $N$, with a $1/\sqrt{N}$ reference.}
+\label{fig:size}
+\end{minipage}
+
+% ==============================================================================
+\section{Question 3: moving towards a more realistic membrane}
+% ==============================================================================
+A single-component DMPC bilayer is a clean reference, but real membranes are far richer. The easiest way to implement that richness is to add cholesterol, which makes up 30--40\,mol\,\% of animal plasma membranes. It also has a strong structural effect while being neutral, so the NaCl interface stays comparable to the baseline. Using CHARMM-GUI, I replaced 30\,\% of the DMPC lipids with cholesterol (CHL1), which gives 45 DMPC + 19 CHL1 per leaflet (128 molecules in total) with 50 waters per molecule, 0.15\,M NaCl and $T=303.15$\,K.
+
+Cholesterol is a small, mostly hydrophobic molecule with three parts: a polar hydroxyl (OH) head, four fused rings that are flat and rigid, and a short hydrocarbon tail. In a bilayer, the hydroxyl anchors at the carbonyl level by H-bonding to water and ester oxygens, while the rings pack against the saturated DMPC chains. In theory, this should suppress gauche defects and stretch the tails, making the membrane more ordered, thicker and more tightly packed. This is known as the \emph{condensing effect}.
+
+\medskip
+\noindent
+\begin{minipage}[t]{0.60\textwidth}
+\vspace{0pt}
+The simulation confirms these changes:
+\begin{itemize}
+\item \textbf{Structure:} The average area per molecule shrinks by 27\,\% ($59.8 \to 43.8$\Ang$^2$) and the bilayer thickens by 6.7\Ang{} ($36.1 \to 42.8$\Ang). In addition, the acyl-chain order increases along the whole tail (Fig.~\ref{fig:chol}), with $\SCD$ going from 0.19 to 0.31, which is typical of a liquid-ordered phase.
+\item \textbf{Stiffness and mobility:} Because of this tighter packing, the membrane becomes roughly twice as stiff ($K_A$: $290 \to 631$\,mN/m, although each value has an uncertainty of about 50\,\%) and DMPC lateral diffusion slows by 40\,\% ($1.07 \to 0.65\times10^{-7}$\,cm$^2$/s).
+\item \textbf{Interface:} Fewer \Na{} ions coordinate the phosphates ($n_\mathrm{P\text{-}Na}$ drops from 0.014 to 0.004), as cholesterol dilutes the phosphates and the tighter packing restricts access to them.
+\end{itemize}
+However, \Na{} binding converges slowly, and demixing and cholesterol flip-flop take microseconds. Therefore, 10\,ns captures the local response of the membrane, but not its long-time phase equilibrium.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.37\textwidth}
+\centering
+\vspace{0pt}
+\includegraphics[width=\linewidth]{figures/fig5_chol.pdf}
+\captionof{figure}{Question 3: acyl-chain order parameter with and without cholesterol.}
+\label{fig:chol}
+\end{minipage}
+
+% ==============================================================================
+\section{Conclusions}
+% ==============================================================================
+In any simulation project, optimisation and validation are essential before drawing physical conclusions. Optimisation sets the timescales and conditions one can afford, while validation ensures that the results reflect real physics rather than poor equilibration or analysis artefacts. Here, a $\approx$60$\times$ speed-up over the CPU made six 10\,ns trajectories feasible. Validating the baseline run confirmed that, despite pressure swings of hundreds of bar, the mean settles near 1\,atm, while the area per lipid and thickness agree with experiment within $\sim$2\,\% and the O$_w$--H$_w$ $g(r)$ recovers $\sim$3.6 H-bonds per water (showing that VMD's 2.18 is a counting artefact).
+
+With the model validated, the results show how electrostatics, temperature, size and composition govern the bilayer. At the interface, \Na{} binds to the phosphate while \Cl{} approaches the sterically screened choline. Heating from 283 to 323\,K expands, thins and disorders the membrane, quadruples lipid diffusion (Fig.~\ref{fig:temp}) and weakens the H-bond network, though 10\,ns is too short to reach the gel phase. Scaling from 64 to 192 lipids leaves local averages unchanged while cutting their noise at least as fast as $1/\sqrt{N}$. Finally, 30\,mol\,\% cholesterol condenses, thickens, orders and stiffens the bilayer and reduces \Na{} binding, bringing the model closer to a real plasma membrane.
+
+\section*{References}
+\begin{multicols}{2}
+\begingroup
+\renewcommand{\section}[2]{}%
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\footnotesize
+\bibitem{charmmgui} S.~Jo \emph{et al.}, J.~Comput.\ Chem.\ \textbf{29}, 1859 (2008).
+\bibitem{membranebuilder} E.~L.~Wu \emph{et al.}, J.~Comput.\ Chem.\ \textbf{35}, 1997 (2014).
+\bibitem{namd} J.~C.~Phillips \emph{et al.}, J.~Chem.\ Phys.\ \textbf{153}, 044130 (2020).
+\bibitem{vmd} W.~Humphrey, A.~Dalke, K.~Schulten, J.~Mol.\ Graph.\ \textbf{14}, 33 (1996).
+\bibitem{jahnig} F.~J\"ahnig, Biophys.\ J.\ \textbf{71}, 1348 (1996).
+\bibitem{kucerka} N.~Ku\v{c}erka, M.-P.~Nieh, J.~Katsaras, Biochim.\ Biophys.\ Acta \textbf{1808}, 2761 (2011).
+\end{thebibliography}
+\endgroup
+\end{multicols}
+
+\end{document}

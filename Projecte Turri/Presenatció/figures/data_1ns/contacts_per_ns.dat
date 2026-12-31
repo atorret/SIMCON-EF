@@ -1,0 +1,12 @@
+# ns_window  NaP_contacts_in_window  ClN_contacts_in_window  NaP_contacts_cumulative
+# contacts = 128 P (or N) x N(r): Na+ within 4.2 A of P, Cl- within 5.5 A of N, per frame
+1 0.595 1.620 0.595
+2 0.750 1.303 0.673
+3 0.502 2.552 0.616
+4 1.738 2.792 0.896
+5 1.343 1.782 0.986
+6 1.303 2.795 1.038
+7 1.327 2.207 1.080
+8 3.630 2.518 1.398
+9 3.285 3.197 1.608
+10 3.072 2.852 1.754

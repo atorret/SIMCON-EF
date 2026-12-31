@@ -310,6 +310,11 @@ def load_file(path: Path, section_dir: Path, section: str) -> DataFile:
     else:
         f.x, f.ys = arr[:, 0] * f.rule.xscale, [arr[:, i] for i in range(1, arr.shape[1])]
 
+    if f.rule.kind == "rdf":
+        # Finite sampling / slab geometry leaves g(r) off 1 at r_max: rescale
+        # each curve by its last value so it ends exactly at 1.
+        f.ys = [y / y[-1] if np.isfinite(y[-1]) and y[-1] != 0 else y for y in f.ys]
+
     n = len(f.ys)
     if len(f.rule.series) == n:
         f.names = list(f.rule.series)
